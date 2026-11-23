@@ -1,0 +1,41 @@
+# Jellyarium · 果冻博物志
+
+> An interactive 3D WebGL jelly-creature toy & specimen gallery built with Three.js.  
+> 一款基于 Three.js 的交互式 3D 果冻生物解压玩具与博物志画廊。
+
+**[在线体验 Live Demo](https://你的用户名.github.io/jellyarium/)** *(发布 GitHub Pages 后替换为你的实际链接)*
+
+---
+
+## ✨ Highlights · 核心特性
+
+* **Four Procedural Jelly Specimens · 四款程序化果冻生物**
+  * **Chameleon（果冻变色龙）**：Perched on a translucent amber branch, featuring head-to-tail organic color ripple transitions and tongue-snap feeding.
+  * **Octopus（果冻章鱼）**：Eight waving tentacles with subtle suction cups, radial crown-to-tentacle color waves, and a friendly tentacle-wave greeting.
+  * **Sea Turtle（果冻海龟）**：Two-tone translucent shell and flippers with head-to-tail color ripples and 360° orbit inspection including the belly plastron.
+  * **Axolotl（果冻六角恐龙）**：High-transmission body with swaying feathery gills and visible snacks inside a translucent belly that jiggle, stretch, and flatten with deformation.
+* **Tactile Grab, Stretch & Spring Snap-Back · 任意部位拉扯与 Q 弹回弹**
+  * Hold **Left Mouse Button** on any part of a creature to stretch the jelly with volume-preserving pinching and real-time finite-difference normal recomputation; release for underdamped *Duang-duang* spring rebound.
+  * Short-click to trigger a local dent and concentric jelly ripple; drag empty space to orbit 360°.
+* **Real-Time Controls & Synthesized SFX · 实时参数调节与合成音效**
+  * Six jelly palettes with organic ripple transitions, sliders for **Stretch Softness（拉扯软度）**, **Bounce（Q 弹回弹）**, **Transmission（透光度）**, and **Speed（活跃速率）**, plus Web Audio API synthesized sound effects with zero external audio assets.
+
+---
+
+## 🎮 Controls · 操作指南
+
+| Action · 操作 | Effect · 效果 |
+| :--- | :--- |
+| **按住左键并拖动果冻** | 锁定视角，沿任意方向弹性拉扯果冻，松手触发 *Duangduang* 弹簧回弹 |
+| **轻点果冻（不拖动）** | 触发局部按压凹陷与同心水波纹（3 次连击触发开心抖动） |
+| **按住空白处拖动 / 滚轮** | 360° 环绕观察与缩放视角（可翻转查看海龟肚皮等细节） |
+| **右侧控制台** | 切换波纹配色、调节拉扯软度/回弹/透光度/速率，或执行喂食、打招呼、晃一晃 |
+
+---
+
+## 🛠️ Tech Stack · 技术栈
+
+* **3D Engine**: Three.js (`MeshPhysicalMaterial` transmission/refraction/clearcoat, `RoomEnvironment`, `OrbitControls`)
+* **Custom GLSL Shaders**: `onBeforeCompile` vertex & fragment hooks for unified organic color ripples, gummy stretch/pinch, local dents, and normal recomputation
+* **Audio**: Web Audio API real-time synthesis
+* **Deployment**: Single-file HTML / GitHub Pages
