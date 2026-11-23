@@ -1,0 +1,2888 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>果冻博物志 · Jellyarium V1.2</title>
+  <style>
+    :root {
+      --bg-center: #f7f5f0;
+      --bg-edge: #e5e0d6;
+      --ink-primary: #2a2622;
+      --ink-secondary: #6e675f;
+      --ink-muted: #9a9288;
+      --glass-bg: rgba(255, 253, 249, 0.74);
+      --glass-border: rgba(255, 255, 255, 0.88);
+      --glass-shadow: 0 12px 36px rgba(42, 38, 34, 0.08);
+      --accent: #4c8c78;
+      --serif: "Songti SC", "Noto Serif SC", "Source Han Serif SC", "STSong", Georgia, serif;
+      --sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 45%, var(--bg-center) 0%, var(--bg-edge) 100%);
+      font-family: var(--sans);
+      color: var(--ink-primary);
+      touch-action: none;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      cursor: grab;
+    }
+    #canvas-container.stretching {
+      cursor: grabbing;
+    }
+    #canvas-container.hover-creature {
+      cursor: pointer;
+    }
+
+    /* HUD Layer */
+    .hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+    }
+    .hud-interactive {
+      pointer-events: auto;
+    }
+
+    /* Top Species Nav */
+    .species-nav {
+      position: fixed;
+      top: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 4px;
+      padding: 5px;
+      border-radius: 999px;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      box-shadow: var(--glass-shadow);
+    }
+
+    .species-btn {
+      border: none;
+      background: transparent;
+      padding: 8px 18px;
+      border-radius: 999px;
+      font-family: var(--sans);
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--ink-secondary);
+      cursor: pointer;
+      transition: all 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+      white-space: nowrap;
+    }
+    .species-btn:hover {
+      color: var(--ink-primary);
+      background: rgba(42, 38, 34, 0.04);
+    }
+    .species-btn.active {
+      background: var(--ink-primary);
+      color: #fdfbf7;
+      box-shadow: 0 4px 12px rgba(42, 38, 34, 0.18);
+    }
+
+    /* Top Left Title & Poetic Intro */
+    .museum-header {
+      position: fixed;
+      top: 30px;
+      left: 36px;
+      max-width: 300px;
+      transition: opacity 0.3s ease, transform 0.3s ease;
+    }
+    .museum-kicker {
+      font-size: 11px;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+      margin-bottom: 8px;
+    }
+    .museum-title {
+      font-family: var(--serif);
+      font-size: 32px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      line-height: 1.2;
+      color: var(--ink-primary);
+      margin-bottom: 10px;
+    }
+    .museum-subtitle {
+      font-family: var(--serif);
+      font-size: 13.5px;
+      line-height: 1.75;
+      color: var(--ink-secondary);
+    }
+
+    /* Bottom Left Archive & Metrics */
+    .museum-archive {
+      position: fixed;
+      bottom: 30px;
+      left: 36px;
+      max-width: 340px;
+      transition: opacity 0.3s ease;
+    }
+    .archive-label {
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      color: var(--ink-muted);
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .archive-label::before {
+      content: "";
+      display: inline-block;
+      width: 18px;
+      height: 1px;
+      background: var(--ink-muted);
+    }
+    .archive-desc {
+      font-size: 12.5px;
+      line-height: 1.7;
+      color: var(--ink-secondary);
+      margin-bottom: 14px;
+    }
+    .metrics-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .metric-pill {
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-radius: 10px;
+      padding: 6px 12px;
+      display: flex;
+      flex-direction: column;
+      min-width: 78px;
+    }
+    .metric-name {
+      font-size: 10px;
+      color: var(--ink-muted);
+      letter-spacing: 0.05em;
+    }
+    .metric-val {
+      font-family: var(--serif);
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--ink-primary);
+      margin-top: 1px;
+    }
+
+    /* Top Right Control Panel */
+    .control-panel {
+      position: fixed;
+      top: 28px;
+      right: 32px;
+      width: 254px;
+      padding: 18px 18px 16px;
+      border-radius: 20px;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      box-shadow: var(--glass-shadow);
+      transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .panel-title {
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      color: var(--ink-secondary);
+    }
+    .icon-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 1px solid rgba(42, 38, 34, 0.08);
+      background: rgba(255, 255, 255, 0.7);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      color: var(--ink-secondary);
+      font-size: 13px;
+      transition: all 0.2s;
+    }
+    .icon-btn:hover {
+      background: #fff;
+      color: var(--ink-primary);
+      transform: scale(1.06);
+    }
+
+    .control-section {
+      margin-bottom: 13px;
+    }
+    .control-label-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11.5px;
+      color: var(--ink-secondary);
+      margin-bottom: 6px;
+    }
+    .control-value {
+      font-variant-numeric: tabular-nums;
+      color: var(--ink-muted);
+      font-size: 11px;
+    }
+
+    /* Swatches */
+    .swatch-grid {
+      display: flex;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .swatch {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.9);
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.12), inset 0 2px 4px rgba(255, 255, 255, 0.6);
+      cursor: pointer;
+      transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s;
+      position: relative;
+    }
+    .swatch:hover {
+      transform: scale(1.14);
+    }
+    .swatch.active {
+      transform: scale(1.16);
+      box-shadow: 0 0 0 2px var(--ink-primary), 0 4px 10px rgba(0, 0, 0, 0.18);
+    }
+
+    /* Sliders */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 5px;
+      border-radius: 99px;
+      background: rgba(42, 38, 34, 0.11);
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #fff;
+      border: 2px solid var(--ink-primary);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+      transition: transform 0.15s;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.18);
+    }
+
+    /* Action Buttons */
+    .action-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid rgba(42, 38, 34, 0.08);
+    }
+    .action-btn {
+      border: 1px solid rgba(42, 38, 34, 0.09);
+      background: rgba(255, 255, 255, 0.78);
+      color: var(--ink-primary);
+      padding: 8px 10px;
+      border-radius: 11px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .action-btn:hover {
+      background: #fff;
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(42, 38, 34, 0.08);
+    }
+    .action-btn:active {
+      transform: scale(0.95);
+    }
+    .action-btn.primary {
+      background: var(--ink-primary);
+      color: #fdfbf7;
+      border-color: transparent;
+    }
+    .action-btn.primary:hover {
+      background: #3d3832;
+    }
+
+    /* Bottom Right Hint */
+    .interaction-hint {
+      position: fixed;
+      bottom: 30px;
+      right: 36px;
+      font-size: 12px;
+      color: var(--ink-muted);
+      letter-spacing: 0.05em;
+      transition: opacity 0.6s ease;
+    }
+    .interaction-hint.faded {
+      opacity: 0.48;
+    }
+
+    /* Toast feedback */
+    .toast {
+      position: fixed;
+      bottom: 84px;
+      left: 50%;
+      transform: translateX(-50%) translateY(10px);
+      background: rgba(42, 38, 34, 0.84);
+      color: #fdfbf7;
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      letter-spacing: 0.03em;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+      backdrop-filter: blur(8px);
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Mobile Toggle Button */
+    .mobile-panel-toggle {
+      display: none;
+      position: fixed;
+      right: 16px;
+      bottom: 20px;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: var(--ink-primary);
+      color: #fff;
+      border: none;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.2);
+      font-size: 18px;
+      cursor: pointer;
+      z-index: 20;
+    }
+
+    /* Loading overlay */
+    .loader {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 45%, var(--bg-center) 0%, var(--bg-edge) 100%);
+      z-index: 100;
+      transition: opacity 0.5s ease;
+    }
+    .loader.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .loader-dot {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #6dd5a3, #3aa682);
+      box-shadow: 0 8px 24px rgba(58, 166, 130, 0.35);
+      animation: jellyBounce 1.1s ease-in-out infinite;
+    }
+    .loader-text {
+      margin-top: 14px;
+      font-family: var(--serif);
+      font-size: 14px;
+      color: var(--ink-secondary);
+      letter-spacing: 0.14em;
+    }
+    @keyframes jellyBounce {
+      0%, 100% { transform: scale(1, 1) translateY(0); }
+      30% { transform: scale(1.18, 0.82) translateY(4px); }
+      60% { transform: scale(0.88, 1.16) translateY(-10px); }
+    }
+
+    @media (max-width: 820px) {
+      .species-nav {
+        top: 14px;
+        max-width: calc(100vw - 24px);
+        overflow-x: auto;
+      }
+      .species-btn {
+        padding: 7px 13px;
+        font-size: 12.5px;
+      }
+      .museum-header {
+        top: 70px;
+        left: 18px;
+        max-width: 240px;
+      }
+      .museum-title {
+        font-size: 24px;
+      }
+      .museum-subtitle {
+        font-size: 12px;
+      }
+      .museum-archive {
+        bottom: 18px;
+        left: 18px;
+        max-width: calc(100vw - 84px);
+      }
+      .archive-desc {
+        display: none;
+      }
+      .interaction-hint {
+        display: none;
+      }
+      .mobile-panel-toggle {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .control-panel {
+        top: auto;
+        bottom: 74px;
+        right: 16px;
+        transform: translateY(16px) scale(0.95);
+        opacity: 0;
+        pointer-events: none;
+      }
+      .control-panel.open {
+        transform: translateY(0) scale(1);
+        opacity: 1;
+        pointer-events: auto;
+      }
+    }
+  </style>
+
+  <!-- Three.js ES Modules Import Map -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="loader" class="loader">
+    <div class="loader-dot"></div>
+    <div class="loader-text">正在凝结果冻生物…</div>
+  </div>
+
+  <div id="canvas-container"></div>
+
+  <div class="hud">
+    <!-- Top Species Switcher -->
+    <nav class="species-nav hud-interactive" id="species-nav">
+      <button class="species-btn active" data-species="chameleon">变色龙</button>
+      <button class="species-btn" data-species="octopus">章鱼</button>
+      <button class="species-btn" data-species="turtle">海龟</button>
+      <button class="species-btn" data-species="axolotl">六角恐龙</button>
+    </nav>
+
+    <!-- Left Top Museum Title -->
+    <header class="museum-header" id="museum-header">
+      <div class="museum-kicker" id="species-latin">SPECIMEN 01 · CHAMAELEO</div>
+      <h1 class="museum-title" id="species-title">果冻变色龙</h1>
+      <p class="museum-subtitle" id="species-poetic">
+        盘踞在琥珀枝桠上的折射精灵，一抹色彩正沿着脊背如涟漪般缓缓漫开。
+      </p>
+    </header>
+
+    <!-- Left Bottom Naturalist Archive -->
+    <section class="museum-archive" id="museum-archive">
+      <div class="archive-label">博物档案 · SPECIMEN NOTES</div>
+      <p class="archive-desc" id="species-desc">
+        由高透光软胶质构成的树栖微生命，按住任意部位可拉扯回弹。切换色彩时沿头部向尾部波纹渐变，投喂飞虫可触发弹舌捕食。
+      </p>
+      <div class="metrics-row">
+        <div class="metric-pill">
+          <span class="metric-name">折射率 IOR</span>
+          <span class="metric-val" id="metric-ior">1.42</span>
+        </div>
+        <div class="metric-pill">
+          <span class="metric-name">含水量</span>
+          <span class="metric-val" id="metric-water">86%</span>
+        </div>
+        <div class="metric-pill">
+          <span class="metric-name">已投喂</span>
+          <span class="metric-val" id="metric-fed">0 颗</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Control Panel -->
+    <aside class="control-panel hud-interactive" id="control-panel">
+      <div class="panel-header">
+        <span class="panel-title">材质与互动控制台</span>
+        <button class="icon-btn" id="btn-sound" title="开关果冻拟音">🔊</button>
+      </div>
+
+      <div class="control-section">
+        <div class="control-label-row">
+          <span>果冻配色（波纹渐变）</span>
+          <span class="control-value" id="color-name">青提绿</span>
+        </div>
+        <div class="swatch-grid" id="swatch-grid"></div>
+      </div>
+
+      <div class="control-section">
+        <div class="control-label-row">
+          <span>拉扯软度</span>
+          <span class="control-value" id="val-softness">1.00</span>
+        </div>
+        <input type="range" id="slider-softness" min="0.30" max="1.80" step="0.05" value="1.00" />
+      </div>
+
+      <div class="control-section">
+        <div class="control-label-row">
+          <span>Q 弹回弹</span>
+          <span class="control-value" id="val-bounce">1.00</span>
+        </div>
+        <input type="range" id="slider-bounce" min="0.20" max="1.60" step="0.05" value="1.00" />
+      </div>
+
+      <div class="control-section">
+        <div class="control-label-row">
+          <span>透光度</span>
+          <span class="control-value" id="val-trans">0.90</span>
+        </div>
+        <input type="range" id="slider-trans" min="0.35" max="0.98" step="0.01" value="0.90" />
+      </div>
+
+      <div class="control-section" style="margin-bottom: 0;">
+        <div class="control-label-row">
+          <span>活跃速率</span>
+          <span class="control-value" id="val-speed">1.0x</span>
+        </div>
+        <input type="range" id="slider-speed" min="0.4" max="2.0" step="0.1" value="1.0" />
+      </div>
+
+      <div class="action-grid">
+        <button class="action-btn primary" id="btn-feed">🍬 喂食</button>
+        <button class="action-btn" id="btn-greet">👋 打招呼</button>
+        <button class="action-btn" id="btn-shake">🍮 晃一晃</button>
+        <button class="action-btn" id="btn-reset">↺ 重置视角</button>
+      </div>
+    </aside>
+
+    <button class="mobile-panel-toggle hud-interactive" id="mobile-toggle" title="打开控制台">⚙️</button>
+
+    <div class="interaction-hint" id="interaction-hint">
+      按住果冻任意部位可拉扯 · 轻点戳一戳 · 拖拽空白处旋转
+    </div>
+
+    <div class="toast" id="toast"></div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+    // =========================================================================
+    // 1. CONFIGURATION & SPECIES METADATA
+    // =========================================================================
+    const PALETTES = [
+      { id: 'grape-green', name: '青提绿',   hex: '#52d68a', atten: '#188a54', accent: '#a8f5c7' },
+      { id: 'mango',       name: '芒果琥珀', hex: '#ffb536', atten: '#d65f00', accent: '#ffe18c' },
+      { id: 'strawberry',  name: '草莓红',   hex: '#ff5d7d', atten: '#b8143b', accent: '#ffb3c3' },
+      { id: 'kyoho',       name: '巨峰葡萄', hex: '#9e6bff', atten: '#4b1fa8', accent: '#d6beff' },
+      { id: 'seasalt',     name: '海盐冰蓝', hex: '#4ec6ff', atten: '#0b6fb5', accent: '#b8ebff' },
+      { id: 'peach',       name: '白桃粉',   hex: '#ff96b8', atten: '#cc3d6e', accent: '#ffd4e3' },
+    ];
+
+    const SPECIES_META = {
+      chameleon: {
+        latin: 'SPECIMEN 01 · CHAMAELEO',
+        title: '果冻变色龙',
+        poetic: '盘踞在琥珀枝桠上的折射精灵，一抹色彩正沿着脊背如涟漪般缓缓漫开。',
+        desc: '按住头部、脊背或螺旋尾任意部位可弹性拉扯，松手 Duangduang 回弹。切换配色从头到尾有机波纹渐变，喂食触发弹舌捕虫。',
+        ior: '1.42',
+        water: '86%',
+        defaultPalette: 'grape-green',
+        defaultTrans: 0.88,
+        camPos: [0.4, 1.35, 4.9],
+        camTarget: [0, 0.25, 0],
+        // Ripple wave config in bodyRig local space: +X (head) -> -X (tail)
+        ripple: { mode: 0.0, axis: [-1, 0, 0], origin: [0, 0, 0], min: -1.35, max: 1.72 }
+      },
+      octopus: {
+        latin: 'SPECIMEN 02 · OCTOPODA',
+        title: '果冻章鱼',
+        poetic: '八条半透明触手随无形水流轻轻起伏，藏着一颗饱满微光的果冻圆脑袋。',
+        desc: '按住圆脑袋或任意一条触手均可单独拉扯并 Q 弹回弹。切换配色由头顶中心向八条触手末端径向波纹扩散，点击「打招呼」举手摇摆。',
+        ior: '1.40',
+        water: '91%',
+        defaultPalette: 'kyoho',
+        defaultTrans: 0.90,
+        camPos: [0.2, 1.55, 4.7],
+        camTarget: [0, 0.35, 0],
+        // Radial ripple from crown of head outward to all 8 tentacle tips
+        ripple: { mode: 1.0, axis: [0, -1, 0], origin: [0, 1.25, 0], min: 0.0, max: 2.38 }
+      },
+      turtle: {
+        latin: 'SPECIMEN 03 · CHELONIOIDEA',
+        title: '果冻海龟',
+        poetic: '双色拼配的冰透龟甲与薄荷鳍肢，在美术馆的暖光里悠然划水。',
+        desc: '双色果冻龟甲与冰透肚皮同步支持从头向尾波纹换色。支持 360° 翻转看肚皮，按住鳍肢、龟壳或小脑袋都能软糯拉扯回弹。',
+        ior: '1.44',
+        water: '84%',
+        defaultPalette: 'seasalt',
+        defaultTrans: 0.89,
+        camPos: [2.1, 1.75, 4.2],
+        camTarget: [0, 0.2, 0],
+        // +Z (head) -> -Z (tail/rear flippers)
+        ripple: { mode: 0.0, axis: [0, 0, -1], origin: [0, 0, 0], min: -1.52, max: 1.32 }
+      },
+      axolotl: {
+        latin: 'SPECIMEN 04 · AMBYSTOMA',
+        title: '果冻六角恐龙',
+        poetic: '六束羽状外鳃微微摇曳，肚子里藏着几颗刚刚吞下的彩色小糖豆。',
+        desc: '全馆透光度最高的治愈标本！按住脸颊、外鳃或透明肚皮拉扯时，肚中的糖豆也会跟着晃动；切换配色由头至尾波纹渐变。',
+        ior: '1.38',
+        water: '95%',
+        defaultPalette: 'peach',
+        defaultTrans: 0.94,
+        camPos: [1.5, 1.25, 4.5],
+        camTarget: [0, 0.15, 0],
+        // +Z (head) -> -Z (tail tip)
+        ripple: { mode: 0.0, axis: [0, 0, -1], origin: [0, 0, 0], min: -1.42, max: 2.02 }
+      }
+    };
+
+    // =========================================================================
+    // 2. WEB AUDIO SYNTHESIZER (Tactile Stretch + Duang Snap-Back + Poke + Nom)
+    // =========================================================================
+    class JellySound {
+      constructor() {
+        this.enabled = true;
+        this.ctx = null;
+        this.lastStretchSfx = 0;
+      }
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+      playBoing(pitchScale = 1.0, intensity = 1.0) {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        const base = 205 * pitchScale;
+        const amp = Math.min(0.22, 0.13 * intensity);
+        osc.frequency.setValueAtTime(base * 0.68, now);
+        osc.frequency.exponentialRampToValueAtTime(base * (1.38 + 0.22 * intensity), now + 0.075);
+        osc.frequency.exponentialRampToValueAtTime(base * 0.88, now + 0.18);
+        osc.frequency.exponentialRampToValueAtTime(base * 1.15, now + 0.29);
+        osc.frequency.exponentialRampToValueAtTime(base * 0.96, now + 0.40);
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(amp, now + 0.018);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.44);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.46);
+      }
+      playStretchPulse(ratio) {
+        if (!this.enabled) return;
+        const t = performance.now();
+        if (t - this.lastStretchSfx < 110) return;
+        this.lastStretchSfx = t;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        const f = 150 + ratio * 190;
+        osc.frequency.setValueAtTime(f, now);
+        osc.frequency.exponentialRampToValueAtTime(f * 1.08, now + 0.06);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.032, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.085);
+      }
+      playPop() {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(320, now);
+        osc.frequency.exponentialRampToValueAtTime(680, now + 0.07);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.12, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.14);
+      }
+      playNom() {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        [0, 0.11].forEach((offset, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(idx === 0 ? 340 : 460, now + offset);
+          osc.frequency.exponentialRampToValueAtTime(idx === 0 ? 220 : 580, now + offset + 0.08);
+          gain.gain.setValueAtTime(0.001, now + offset);
+          gain.gain.linearRampToValueAtTime(0.12, now + offset + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.1);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now + offset);
+          osc.stop(now + offset + 0.12);
+        });
+      }
+    }
+    const sfx = new JellySound();
+
+    // =========================================================================
+    // 3. THREE.JS SCENE, RENDERER & STUDIO LIGHTING
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+
+    function createGalleryBackdropTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+      const grad = ctx.createRadialGradient(256, 220, 30, 256, 256, 360);
+      grad.addColorStop(0, '#faf8f4');
+      grad.addColorStop(0.55, '#f0ece4');
+      grad.addColorStop(1, '#e1dcd2');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 512, 512);
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+    scene.background = createGalleryBackdropTexture();
+
+    const camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.1, 60);
+    camera.position.set(0.4, 1.35, 4.9);
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      powerPreference: 'high-performance',
+      alpha: false
+    });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+
+    const pmremGenerator = new THREE.PMREMGenerator(renderer);
+    const envTex = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environment = envTex;
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.065;
+    controls.enablePan = false;
+    controls.minDistance = 2.4;
+    controls.maxDistance = 8.0;
+    controls.maxPolarAngle = Math.PI * 0.88;
+    controls.minPolarAngle = 0.15;
+
+    const hemiLight = new THREE.HemisphereLight(0xffffff, 0xe8dfd3, 0.85);
+    scene.add(hemiLight);
+
+    const keyLight = new THREE.DirectionalLight(0xfffaf2, 1.85);
+    keyLight.position.set(3.5, 6.2, 4.2);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(1024, 1024);
+    keyLight.shadow.camera.near = 1;
+    keyLight.shadow.camera.far = 16;
+    const shadowBound = 3.4;
+    keyLight.shadow.camera.left = -shadowBound;
+    keyLight.shadow.camera.right = shadowBound;
+    keyLight.shadow.camera.top = shadowBound;
+    keyLight.shadow.camera.bottom = -shadowBound;
+    keyLight.shadow.bias = -0.0005;
+    keyLight.shadow.radius = 5;
+    scene.add(keyLight);
+
+    const rimLight = new THREE.DirectionalLight(0xeef6ff, 1.15);
+    rimLight.position.set(-4.0, 2.8, -4.5);
+    scene.add(rimLight);
+
+    const causticLight = new THREE.PointLight(0x52d68a, 1.2, 6.0);
+    causticLight.position.set(0, -0.55, 0.4);
+    scene.add(causticLight);
+
+    const floorGeo = new THREE.CircleGeometry(9, 64);
+    const floorMat = new THREE.MeshStandardMaterial({
+      color: 0xf1ede6,
+      roughness: 0.92,
+      metalness: 0.0
+    });
+    const floor = new THREE.Mesh(floorGeo, floorMat);
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.y = -1.05;
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    function createCausticTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 256;
+      const ctx = c.getContext('2d');
+      const g = ctx.createRadialGradient(128, 128, 10, 128, 128, 120);
+      g.addColorStop(0, 'rgba(255,255,255,0.42)');
+      g.addColorStop(0.5, 'rgba(255,255,255,0.16)');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 256, 256);
+      return new THREE.CanvasTexture(c);
+    }
+    const causticDiscMat = new THREE.MeshBasicMaterial({
+      map: createCausticTexture(),
+      color: 0x52d68a,
+      transparent: true,
+      opacity: 0.45,
+      depthWrite: false
+    });
+    const causticDisc = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 3.4), causticDiscMat);
+    causticDisc.rotation.x = -Math.PI / 2;
+    causticDisc.position.y = -1.04;
+    scene.add(causticDisc);
+
+    // =========================================================================
+    // 4. UNIFIED JELLY SHADER PLUGIN (RIPPLE COLOR + STRETCH PULL + LOCAL DENT)
+    // =========================================================================
+    function createSharedDeformUniforms(rippleCfg) {
+      return {
+        uRigInvMatrix:   { value: new THREE.Matrix4() },
+        // Grab & Stretch (Left-click hold anywhere on creature)
+        uGrabPoint:      { value: new THREE.Vector3() },
+        uPullVector:     { value: new THREE.Vector3() },
+        uPullRadius:     { value: 0.52 },
+        // Short-click local dent + concentric ripple
+        uPokePoint:      { value: new THREE.Vector3() },
+        uPokeNormal:     { value: new THREE.Vector3(0, 1, 0) },
+        uPokeStrength:   { value: 0.0 },
+        uPokeTime:       { value: 10.0 },
+        uPokeRadius:     { value: 0.34 },
+        // Head-to-tail / radial organic color ripple
+        uRippleMode:     { value: rippleCfg.mode },
+        uHeadAxis:       { value: new THREE.Vector3(...rippleCfg.axis).normalize() },
+        uRippleOrigin:   { value: new THREE.Vector3(...rippleCfg.origin) },
+        uAxisMin:        { value: rippleCfg.min },
+        uAxisMax:        { value: rippleCfg.max },
+        uRippleProgress: { value: 1.45 },
+        uRippleSoftness: { value: 0.17 }
+      };
+    }
+
+    function createJellyMaterial(palette, transmission, sharedUniforms, options = {}) {
+      const baseColor = new THREE.Color(options.color || palette.hex);
+      const attenColor = new THREE.Color(options.atten || palette.atten);
+
+      const mat = new THREE.MeshPhysicalMaterial({
+        color: baseColor.clone(),
+        emissive: baseColor.clone().multiplyScalar(0.06),
+        roughness: options.roughness ?? 0.10,
+        metalness: 0.0,
+        transmission: transmission,
+        ior: options.ior ?? 1.42,
+        thickness: options.thickness ?? 2.1,
+        attenuationColor: attenColor,
+        attenuationDistance: options.attenuationDistance ?? 1.48,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.055,
+        sheen: 0.22,
+        sheenRoughness: 0.42,
+        sheenColor: new THREE.Color(0xffffff),
+        envMapIntensity: 1.38,
+        side: options.doubleSide ? THREE.DoubleSide : THREE.FrontSide
+      });
+
+      // Per-material color transition uniforms (so primary & secondary ripple in sync with their own hues)
+      const colorUniforms = {
+        uPrevColor: { value: baseColor.clone() },
+        uNextColor: { value: baseColor.clone() }
+      };
+      mat.userData.colorUniforms = colorUniforms;
+      mat.userData.sharedUniforms = sharedUniforms;
+
+      mat.customProgramCacheKey = () => 'jellyarium-unified-v2';
+      mat.onBeforeCompile = (shader) => {
+        Object.assign(shader.uniforms, sharedUniforms, colorUniforms);
+
+        // --- VERTEX SHADER INJECTION ---
+        shader.vertexShader = shader.vertexShader.replace(
+          '#include <common>',
+          `#include <common>
+          uniform mat4 uRigInvMatrix;
+          uniform vec3 uGrabPoint;
+          uniform vec3 uPullVector;
+          uniform float uPullRadius;
+          uniform vec3 uPokePoint;
+          uniform vec3 uPokeNormal;
+          uniform float uPokeStrength;
+          uniform float uPokeTime;
+          uniform float uPokeRadius;
+          varying vec3 vRigPos;
+
+          vec3 computeJellyRigDelta(vec3 rigPos) {
+            vec3 delta = vec3(0.0);
+
+            // 1. Left-click hold gummy stretch + volume-preserving pinch
+            float pullLen = length(uPullVector);
+            if (pullLen > 0.0005) {
+              vec3 toV = rigPos - uGrabPoint;
+              float dGrab = length(toV);
+              float rPull = max(0.16, uPullRadius);
+              float wGrab = exp(-(dGrab * dGrab) / (2.0 * rPull * rPull));
+              delta += uPullVector * wGrab;
+
+              // Subtle radial necking perpendicular to pull axis for gummy stretch realism
+              vec3 pullDir = uPullVector / pullLen;
+              vec3 perp = toV - pullDir * dot(toV, pullDir);
+              float pinch = wGrab * (1.0 - wGrab) * clamp(pullLen, 0.0, 2.0) * 0.34;
+              delta -= perp * pinch;
+            }
+
+            // 2. Local poke indentation + decaying concentric jelly wave
+            if (abs(uPokeStrength) > 0.0005) {
+              float dPoke = distance(rigPos, uPokePoint);
+              float rPoke = max(0.14, uPokeRadius);
+              float dent = exp(-(dPoke * dPoke) / (2.0 * rPoke * rPoke));
+              float ring = cos(dPoke * 18.0 - uPokeTime * 16.0) * exp(-dPoke * 3.0) * exp(-uPokeTime * 2.8);
+              delta -= uPokeNormal * uPokeStrength * (dent * 0.24 + ring * 0.045);
+            }
+
+            return delta;
+          }
+          `
+        );
+
+        shader.vertexShader = shader.vertexShader.replace(
+          '#include <beginnormal_vertex>',
+          `#include <beginnormal_vertex>
+          mat4 jellyToRigMat = uRigInvMatrix * modelMatrix;
+          mat3 jellyToRigMat3 = mat3(jellyToRigMat);
+          mat3 jellyToLocalMat3 = inverse(jellyToRigMat3);
+          vec3 jellyBaseRigPos = (jellyToRigMat * vec4(position, 1.0)).xyz;
+          vRigPos = jellyBaseRigPos;
+
+          vec3 jellyRigDelta = vec3(0.0);
+          bool jellyHasDeform = (dot(uPullVector, uPullVector) > 0.000001) || (abs(uPokeStrength) > 0.0005);
+          if (jellyHasDeform) {
+            jellyRigDelta = computeJellyRigDelta(jellyBaseRigPos);
+
+            // Finite-difference normal recomputation in unified rig space
+            vec3 rigNorm = normalize(transpose(jellyToLocalMat3) * objectNormal);
+            vec3 helperUp = abs(rigNorm.y) < 0.98 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+            vec3 t1 = normalize(cross(helperUp, rigNorm));
+            vec3 t2 = cross(rigNorm, t1);
+            float eps = 0.014;
+
+            vec3 p0 = jellyBaseRigPos + jellyRigDelta;
+            vec3 p1 = (jellyBaseRigPos + t1 * eps) + computeJellyRigDelta(jellyBaseRigPos + t1 * eps);
+            vec3 p2 = (jellyBaseRigPos + t2 * eps) + computeJellyRigDelta(jellyBaseRigPos + t2 * eps);
+            vec3 newRigNorm = normalize(cross(p1 - p0, p2 - p0));
+            objectNormal = normalize(transpose(jellyToRigMat3) * newRigNorm);
+          }
+          `
+        );
+
+        shader.vertexShader = shader.vertexShader.replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+          if (jellyHasDeform) {
+            transformed += jellyToLocalMat3 * jellyRigDelta;
+          }
+          `
+        );
+
+        // --- FRAGMENT SHADER INJECTION (Organic Color Ripple) ---
+        shader.fragmentShader = shader.fragmentShader.replace(
+          '#include <common>',
+          `#include <common>
+          uniform vec3 uPrevColor;
+          uniform vec3 uNextColor;
+          uniform float uRippleMode;
+          uniform vec3 uHeadAxis;
+          uniform vec3 uRippleOrigin;
+          uniform float uAxisMin;
+          uniform float uAxisMax;
+          uniform float uRippleProgress;
+          uniform float uRippleSoftness;
+          varying vec3 vRigPos;
+          `
+        );
+
+        shader.fragmentShader = shader.fragmentShader.replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
+          {
+            float coordVal = (uRippleMode < 0.5)
+              ? dot(vRigPos, uHeadAxis)
+              : distance(vRigPos, uRippleOrigin);
+            float rippleT = clamp((coordVal - uAxisMin) / max(0.001, uAxisMax - uAxisMin), 0.0, 1.0);
+
+            // Organic 3D wave perturbation so color flows like liquid jelly
+            float waveNoise =
+              sin(vRigPos.x * 5.2 + vRigPos.y * 3.7) * cos(vRigPos.y * 4.5 - vRigPos.z * 5.1) * 0.5 +
+              sin(vRigPos.z * 7.3 + vRigPos.x * 6.1) * 0.5;
+            float tOrganic = rippleT + waveNoise * 0.075;
+
+            float waveMask = 1.0 - smoothstep(
+              uRippleProgress - uRippleSoftness,
+              uRippleProgress + uRippleSoftness,
+              tOrganic
+            );
+
+            vec3 rippledCol = mix(uPrevColor, uNextColor, waveMask);
+            // Subtle luminous shimmer right on the traveling ripple wavefront
+            float waveBand = waveMask * (1.0 - waveMask) * 4.0;
+            rippledCol = mix(rippledCol, vec3(1.0), waveBand * 0.14);
+            diffuseColor.rgb = rippledCol;
+          }
+          `
+        );
+      };
+
+      return mat;
+    }
+
+    // JS twin of computeJellyRigDelta so rigid glossy eyes ride smoothly on stretched jelly skin!
+    const _tmpToV = new THREE.Vector3();
+    const _tmpDir = new THREE.Vector3();
+    const _tmpPerp = new THREE.Vector3();
+    function evalRigDeltaJS(rigPos, u, outDelta) {
+      outDelta.set(0, 0, 0);
+      const pullVec = u.uPullVector.value;
+      const pullLen = pullVec.length();
+      if (pullLen > 0.0005) {
+        _tmpToV.subVectors(rigPos, u.uGrabPoint.value);
+        const dGrab = _tmpToV.length();
+        const rPull = Math.max(0.16, u.uPullRadius.value);
+        const wGrab = Math.exp(-(dGrab * dGrab) / (2 * rPull * rPull));
+        outDelta.addScaledVector(pullVec, wGrab);
+
+        _tmpDir.copy(pullVec).divideScalar(pullLen);
+        _tmpPerp.copy(_tmpToV).addScaledVector(_tmpDir, -_tmpToV.dot(_tmpDir));
+        const pinch = wGrab * (1 - wGrab) * Math.min(2.0, pullLen) * 0.34;
+        outDelta.addScaledVector(_tmpPerp, -pinch);
+      }
+
+      const pokeStr = u.uPokeStrength.value;
+      if (Math.abs(pokeStr) > 0.0005) {
+        const dPoke = rigPos.distanceTo(u.uPokePoint.value);
+        const rPoke = Math.max(0.14, u.uPokeRadius.value);
+        const dent = Math.exp(-(dPoke * dPoke) / (2 * rPoke * rPoke));
+        const t = u.uPokeTime.value;
+        const ring = Math.cos(dPoke * 18 - t * 16) * Math.exp(-dPoke * 3.0) * Math.exp(-t * 2.8);
+        outDelta.addScaledVector(u.uPokeNormal.value, -pokeStr * (dent * 0.24 + ring * 0.045));
+      }
+      return outDelta;
+    }
+
+    function createGlossyEye(radius = 0.08) {
+      const group = new THREE.Group();
+      const pupil = new THREE.Mesh(
+        new THREE.SphereGeometry(radius, 22, 22),
+        new THREE.MeshPhysicalMaterial({
+          color: 0x16141a,
+          roughness: 0.05,
+          clearcoat: 1.0,
+          clearcoatRoughness: 0.02
+        })
+      );
+      group.add(pupil);
+
+      const glint = new THREE.Mesh(
+        new THREE.SphereGeometry(radius * 0.32, 12, 12),
+        new THREE.MeshBasicMaterial({ color: 0xffffff })
+      );
+      glint.position.set(radius * 0.35, radius * 0.38, radius * 0.72);
+      group.add(glint);
+
+      const glint2 = new THREE.Mesh(
+        new THREE.SphereGeometry(radius * 0.16, 10, 10),
+        new THREE.MeshBasicMaterial({ color: 0xffffff })
+      );
+      glint2.position.set(-radius * 0.25, -radius * 0.2, radius * 0.85);
+      group.add(glint2);
+      return group;
+    }
+
+    // Sparkle/droplet particle system
+    const particles = [];
+    const particleGeo = new THREE.SphereGeometry(0.045, 10, 10);
+    function spawnParticles(pos, hexColor, count = 10) {
+      for (let i = 0; i < count; i++) {
+        const mat = new THREE.MeshPhysicalMaterial({
+          color: hexColor,
+          roughness: 0.1,
+          transmission: 0.75,
+          transparent: true,
+          opacity: 0.9,
+          clearcoat: 1.0
+        });
+        const mesh = new THREE.Mesh(particleGeo, mat);
+        mesh.position.copy(pos);
+        const theta = Math.random() * Math.PI * 2;
+        const phi = Math.random() * Math.PI * 0.7;
+        const speed = 0.8 + Math.random() * 1.4;
+        const vel = new THREE.Vector3(
+          Math.sin(phi) * Math.cos(theta) * speed,
+          Math.cos(phi) * speed + 0.6,
+          Math.sin(phi) * Math.sin(theta) * speed
+        );
+        const scale = 0.5 + Math.random() * 1.1;
+        mesh.scale.setScalar(scale);
+        scene.add(mesh);
+        particles.push({ mesh, vel, life: 1.0, scale });
+      }
+    }
+
+    // =========================================================================
+    // 5. BASE CREATURE CLASS (UNIFIED RIPPLE, STRETCH SPRING, DENT, STOMACH)
+    // =========================================================================
+    const _attachWorld = new THREE.Vector3();
+    const _attachRig = new THREE.Vector3();
+    const _attachDelta = new THREE.Vector3();
+
+    class JellyCreature {
+      constructor(key) {
+        this.key = key;
+        this.meta = SPECIES_META[key];
+        this.root = new THREE.Group();
+        this.bodyRig = new THREE.Group();
+        this.root.add(this.bodyRig);
+
+        this.sharedUniforms = createSharedDeformUniforms(this.meta.ripple);
+
+        this.stomachGroup = new THREE.Group();
+        this.stomachGroup.userData.noGrab = true;
+        this.stomachItems = [];
+        this.fedCount = 0;
+
+        this.jellyMaterials = [];
+        this.secondaryMaterials = [];
+        this.surfaceAttachments = []; // Rigid cute eyes/cheeks that ride along stretched jelly
+
+        // Whole-body gentle spring (for poke, shake, eat, and stretch recoil)
+        this.springPos = 0;
+        this.springVel = 0;
+        this.wobbleX = 0;
+        this.wobbleVelX = 0;
+        this.wobbleZ = 0;
+        this.wobbleVelZ = 0;
+
+        // 3D Left-click stretch spring state
+        this.isStretching = false;
+        this.pullTarget = new THREE.Vector3();
+        this.pullVector = new THREE.Vector3();
+        this.pullVel = new THREE.Vector3();
+
+        // Short-click local dent spring state
+        this.pokeStrength = 0;
+        this.pokeVel = 0;
+        this.pokeTime = 10;
+
+        // Color ripple transition state
+        this.rippleAnim = null;
+
+        // Special actions
+        this.greetTimer = 0;
+        this.happyTimer = 0;
+        this.rapidClickCount = 0;
+        this.lastClickTime = 0;
+
+        this.activeFood = null;
+      }
+
+      registerJellyMat(mat, isSecondary = false) {
+        if (isSecondary) this.secondaryMaterials.push(mat);
+        else this.jellyMaterials.push(mat);
+        return mat;
+      }
+
+      registerAttachment(obj) {
+        obj.userData.basePos = obj.position.clone();
+        this.surfaceAttachments.push(obj);
+        return obj;
+      }
+
+      // Unified organic head-to-tail / radial color ripple for ALL 4 species!
+      applyPalette(palette, instant = false) {
+        const targetMain = new THREE.Color(palette.hex);
+        const targetAtten = new THREE.Color(palette.atten);
+        const targetSec = new THREE.Color(palette.accent);
+
+        const allSpecs = [
+          ...this.jellyMaterials.map(m => ({ mat: m, toCol: targetMain, toAtten: targetAtten })),
+          ...this.secondaryMaterials.map(m => ({ mat: m, toCol: targetSec, toAtten: targetMain }))
+        ];
+
+        if (instant) {
+          allSpecs.forEach(({ mat, toCol, toAtten }) => {
+            mat.color.copy(toCol);
+            mat.attenuationColor.copy(toAtten);
+            mat.emissive.copy(toCol).multiplyScalar(0.06);
+            mat.userData.colorUniforms.uPrevColor.value.copy(toCol);
+            mat.userData.colorUniforms.uNextColor.value.copy(toCol);
+          });
+          this.sharedUniforms.uRippleProgress.value = 1.45;
+          this.rippleAnim = null;
+          causticLight.color.copy(targetMain);
+          causticDiscMat.color.copy(targetMain);
+          return;
+        }
+
+        // Snapshot current visual color cleanly even if clicked mid-ripple
+        const midT = THREE.MathUtils.clamp(this.sharedUniforms.uRippleProgress.value, 0, 1);
+        const transitions = allSpecs.map(({ mat, toCol, toAtten }) => {
+          const cu = mat.userData.colorUniforms;
+          const startCol = new THREE.Color().lerpColors(cu.uPrevColor.value, cu.uNextColor.value, midT);
+          cu.uPrevColor.value.copy(startCol);
+          cu.uNextColor.value.copy(toCol);
+          return {
+            mat,
+            fromAtten: mat.attenuationColor.clone(),
+            toAtten: toAtten.clone(),
+            fromEmissive: mat.emissive.clone(),
+            toEmissive: toCol.clone().multiplyScalar(0.06),
+            toCol: toCol.clone()
+          };
+        });
+
+        this.sharedUniforms.uRippleProgress.value = -0.22;
+        this.rippleAnim = {
+          progress: -0.22,
+          transitions,
+          fromCaustic: causticLight.color.clone(),
+          toCaustic: targetMain.clone()
+        };
+      }
+
+      applyTransmission(val) {
+        const rough = THREE.MathUtils.lerp(0.34, 0.065, (val - 0.35) / 0.63);
+        [...this.jellyMaterials, ...this.secondaryMaterials].forEach(m => {
+          m.transmission = val;
+          m.roughness = rough;
+        });
+      }
+
+      beginStretch(grabPointRig, softness = 1.0) {
+        this.isStretching = true;
+        this.sharedUniforms.uGrabPoint.value.copy(grabPointRig);
+        this.sharedUniforms.uPullRadius.value = THREE.MathUtils.lerp(0.32, 0.78, (softness - 0.3) / 1.5);
+        this.pullTarget.set(0, 0, 0);
+        this.pullVel.set(0, 0, 0);
+      }
+
+      updateStretchTarget(pullTargetRig, softness = 1.0) {
+        this.sharedUniforms.uPullRadius.value = THREE.MathUtils.lerp(0.32, 0.78, (softness - 0.3) / 1.5);
+        this.pullTarget.copy(pullTargetRig);
+      }
+
+      endStretch(bouncePower = 1.0) {
+        if (!this.isStretching) return;
+        this.isStretching = false;
+        const releaseLen = this.pullVector.length();
+
+        if (releaseLen > 0.04) {
+          // Give juicy snap-back recoil impulse to whole body & stomach snacks
+          const recoil = Math.min(1.6, releaseLen) * bouncePower;
+          this.wobbleVelX -= this.pullVector.x * 5.2 * bouncePower;
+          this.wobbleVelZ -= this.pullVector.z * 5.2 * bouncePower;
+          this.springVel -= Math.abs(this.pullVector.y) * 4.5 * bouncePower + recoil * 2.2;
+
+          // Pitch drops slightly on huge stretches for extra thick gummy "Duang~"
+          const pitch = THREE.MathUtils.clamp(1.18 - releaseLen * 0.24, 0.72, 1.2);
+          sfx.playBoing(pitch, 0.75 + releaseLen * 0.65);
+        }
+      }
+
+      poke(hitPointWorld, bouncePower = 1.0, pokePointRig = null, pokeNormalRig = null) {
+        const now = performance.now();
+        if (now - this.lastClickTime < 450) {
+          this.rapidClickCount++;
+        } else {
+          this.rapidClickCount = 1;
+        }
+        this.lastClickTime = now;
+
+        // Local GPU dent + concentric ripple!
+        if (pokePointRig && pokeNormalRig) {
+          this.sharedUniforms.uPokePoint.value.copy(pokePointRig);
+          this.sharedUniforms.uPokeNormal.value.copy(pokeNormalRig).normalize();
+          this.pokeStrength = 0.0;
+          this.pokeVel = 14.5 * bouncePower;
+          this.pokeTime = 0.0;
+        }
+
+        this.springVel -= 5.4 * bouncePower;
+        this.wobbleVelX += (Math.random() - 0.5) * 6.0 * bouncePower;
+        this.wobbleVelZ += (Math.random() - 0.5) * 6.0 * bouncePower;
+
+        if (this.rapidClickCount >= 3) {
+          this.happyTimer = 1.4;
+          this.rapidClickCount = 0;
+          showToast('它开心得 Q 弹抖起来啦 ✨');
+          sfx.playBoing(1.28, 1.15);
+        } else {
+          sfx.playBoing(0.95 + Math.random() * 0.18, 0.9);
+        }
+      }
+
+      shake(bouncePower = 1.0) {
+        this.springVel -= 7.2 * bouncePower;
+        this.wobbleVelX += 9.5 * bouncePower;
+        this.wobbleVelZ -= 8.0 * bouncePower;
+        // Also kick the pull spring slightly for extra wavy jiggle
+        this.sharedUniforms.uGrabPoint.value.set(0, 0.2, 0.2);
+        this.sharedUniforms.uPullRadius.value = 0.85;
+        this.pullVel.set(
+          (Math.random() - 0.5) * 8 * bouncePower,
+          4.5 * bouncePower,
+          (Math.random() - 0.5) * 8 * bouncePower
+        );
+        sfx.playBoing(0.85, 1.2);
+      }
+
+      triggerGreet() {
+        this.greetTimer = 2.0;
+        this.springVel += 3.5;
+        sfx.playPop();
+      }
+
+      spawnFood() {
+        if (this.activeFood) return;
+        const foodPalette = [0xff6b8b, 0xffd166, 0x52d68a, 0x64b5f6, 0xc77dff];
+        const color = foodPalette[Math.floor(Math.random() * foodPalette.length)];
+        const foodMesh = new THREE.Mesh(
+          new THREE.SphereGeometry(0.11, 16, 16),
+          new THREE.MeshPhysicalMaterial({
+            color,
+            emissive: new THREE.Color(color).multiplyScalar(0.32),
+            roughness: 0.15,
+            clearcoat: 1.0,
+            transmission: 0.35
+          })
+        );
+        foodMesh.userData.noGrab = true;
+        const startPos = new THREE.Vector3(
+          (Math.random() - 0.5) * 1.4,
+          1.25 + Math.random() * 0.35,
+          1.85
+        );
+        foodMesh.position.copy(startPos);
+        scene.add(foodMesh);
+
+        this.activeFood = {
+          mesh: foodMesh,
+          color,
+          startPos,
+          t: 0,
+          duration: this.key === 'chameleon' ? 0.95 : 0.85
+        };
+        sfx.playPop();
+      }
+
+      addFoodToStomach(colorHex) {
+        const pellet = new THREE.Mesh(
+          new THREE.SphereGeometry(0.082, 14, 14),
+          new THREE.MeshPhysicalMaterial({
+            color: colorHex,
+            emissive: new THREE.Color(colorHex).multiplyScalar(0.38),
+            roughness: 0.2,
+            clearcoat: 0.8
+          })
+        );
+        pellet.userData.noGrab = true;
+        const offset = new THREE.Vector3(
+          (Math.random() - 0.5) * 0.28,
+          (Math.random() - 0.5) * 0.18,
+          (Math.random() - 0.5) * 0.32
+        );
+        pellet.position.copy(offset);
+        this.stomachGroup.add(pellet);
+
+        this.stomachItems.push({
+          mesh: pellet,
+          baseOffset: offset,
+          phase: Math.random() * Math.PI * 2,
+          scale: 0.01,
+          targetScale: 0.85 + Math.random() * 0.3,
+          dissolving: false
+        });
+
+        const activeItems = this.stomachItems.filter(i => !i.dissolving);
+        if (activeItems.length > 6) {
+          activeItems[0].dissolving = true;
+        }
+
+        this.fedCount++;
+        updateFedMetric(this.fedCount);
+        this.springVel -= 4.2;
+        sfx.playNom();
+      }
+
+      updateColorRipple(dt) {
+        if (!this.rippleAnim) return;
+        this.rippleAnim.progress += dt * 1.65;
+        const p = this.rippleAnim.progress;
+        this.sharedUniforms.uRippleProgress.value = p;
+
+        const normT = THREE.MathUtils.clamp((p + 0.15) / 1.35, 0, 1);
+        const smooth = normT * normT * (3 - 2 * normT);
+
+        this.rippleAnim.transitions.forEach(tr => {
+          tr.mat.attenuationColor.lerpColors(tr.fromAtten, tr.toAtten, smooth);
+          tr.mat.emissive.lerpColors(tr.fromEmissive, tr.toEmissive, smooth);
+        });
+        causticLight.color.lerpColors(this.rippleAnim.fromCaustic, this.rippleAnim.toCaustic, smooth);
+        causticDiscMat.color.lerpColors(this.rippleAnim.fromCaustic, this.rippleAnim.toCaustic, smooth);
+
+        if (p >= 1.42) {
+          this.rippleAnim.transitions.forEach(tr => {
+            tr.mat.color.copy(tr.toCol);
+            tr.mat.attenuationColor.copy(tr.toAtten);
+            tr.mat.emissive.copy(tr.toEmissive);
+            tr.mat.userData.colorUniforms.uPrevColor.value.copy(tr.toCol);
+            tr.mat.userData.colorUniforms.uNextColor.value.copy(tr.toCol);
+          });
+          this.sharedUniforms.uRippleProgress.value = 1.45;
+          this.rippleAnim = null;
+        }
+      }
+
+      updateStretchAndPokeSprings(dt, bounceFactor) {
+        // 1. 3D Pull Stretch Spring (substepped for crisp stability!)
+        if (this.isStretching) {
+          const follow = 1 - Math.exp(-30 * dt);
+          const prevLen = this.pullVector.length();
+          this.pullVector.lerp(this.pullTarget, follow);
+          this.pullVel.set(0, 0, 0);
+          if (Math.abs(this.pullVector.length() - prevLen) > 0.03) {
+            sfx.playStretchPulse(Math.min(1, this.pullVector.length() / 1.5));
+          }
+        } else if (this.pullVector.lengthSq() > 1e-7 || this.pullVel.lengthSq() > 1e-7) {
+          // Underdamped 3D harmonic oscillator -> juicy Duang-duang-duang snap-back!
+          const stiffness = THREE.MathUtils.lerp(130, 215, (bounceFactor - 0.2) / 1.4);
+          const damping   = THREE.MathUtils.lerp(12.5, 4.1, (bounceFactor - 0.2) / 1.4);
+          const subSteps = 3;
+          const h = dt / subSteps;
+          for (let s = 0; s < subSteps; s++) {
+            const ax = -stiffness * this.pullVector.x - damping * this.pullVel.x;
+            const ay = -stiffness * this.pullVector.y - damping * this.pullVel.y;
+            const az = -stiffness * this.pullVector.z - damping * this.pullVel.z;
+            this.pullVel.x += ax * h;
+            this.pullVel.y += ay * h;
+            this.pullVel.z += az * h;
+            this.pullVector.x += this.pullVel.x * h;
+            this.pullVector.y += this.pullVel.y * h;
+            this.pullVector.z += this.pullVel.z * h;
+          }
+          if (this.pullVector.lengthSq() < 1e-6 && this.pullVel.lengthSq() < 1e-5) {
+            this.pullVector.set(0, 0, 0);
+            this.pullVel.set(0, 0, 0);
+          }
+        }
+        this.sharedUniforms.uPullVector.value.copy(this.pullVector);
+
+        // 2. Local Poke Dent Spring
+        if (Math.abs(this.pokeStrength) > 0.0004 || Math.abs(this.pokeVel) > 0.001) {
+          const pokeStiff = 155;
+          const pokeDamp = THREE.MathUtils.lerp(13.0, 5.2, (bounceFactor - 0.2) / 1.4);
+          const sub = 2;
+          const h = dt / sub;
+          for (let s = 0; s < sub; s++) {
+            const a = -pokeStiff * this.pokeStrength - pokeDamp * this.pokeVel;
+            this.pokeVel += a * h;
+            this.pokeStrength += this.pokeVel * h;
+          }
+          this.pokeTime += dt;
+        } else {
+          this.pokeStrength = 0;
+          this.pokeVel = 0;
+        }
+        this.sharedUniforms.uPokeStrength.value = this.pokeStrength;
+        this.sharedUniforms.uPokeTime.value = this.pokeTime;
+      }
+
+      syncUniformMatricesAndAttachments() {
+        // Update world matrix of bodyRig so Shader maps every child part into unified bodyRig space
+        this.root.updateMatrixWorld(true);
+        this.sharedUniforms.uRigInvMatrix.value.copy(this.bodyRig.matrixWorld).invert();
+
+        // Keep glossy eyes & cheeks riding right on top of deformed jelly skin!
+        const hasDeform = this.pullVector.lengthSq() > 1e-6 || Math.abs(this.pokeStrength) > 0.0005;
+        for (let i = 0; i < this.surfaceAttachments.length; i++) {
+          const obj = this.surfaceAttachments[i];
+          obj.position.copy(obj.userData.basePos);
+          if (!hasDeform || !obj.parent) continue;
+
+          obj.parent.updateMatrixWorld(true);
+          _attachWorld.copy(obj.userData.basePos).applyMatrix4(obj.parent.matrixWorld);
+          _attachRig.copy(_attachWorld).applyMatrix4(this.sharedUniforms.uRigInvMatrix.value);
+          evalRigDeltaJS(_attachRig, this.sharedUniforms, _attachDelta);
+          _attachRig.add(_attachDelta);
+          _attachWorld.copy(_attachRig).applyMatrix4(this.bodyRig.matrixWorld);
+          obj.parent.worldToLocal(_attachWorld);
+          obj.position.copy(_attachWorld);
+        }
+      }
+
+      updateSpringAndStomach(dt, elapsed, bounceFactor) {
+        this.updateColorRipple(dt);
+        this.updateStretchAndPokeSprings(dt, bounceFactor);
+
+        // Whole-body harmonic spring
+        const stiffness = 82;
+        const damping = THREE.MathUtils.lerp(9.5, 4.2, (bounceFactor - 0.2) / 1.4);
+
+        const acc = -stiffness * this.springPos - damping * this.springVel;
+        this.springVel += acc * dt;
+        this.springPos += this.springVel * dt;
+
+        const accX = -65 * this.wobbleX - (damping * 0.85) * this.wobbleVelX;
+        this.wobbleVelX += accX * dt;
+        this.wobbleX += this.wobbleVelX * dt;
+
+        const accZ = -65 * this.wobbleZ - (damping * 0.85) * this.wobbleVelZ;
+        this.wobbleVelZ += accZ * dt;
+        this.wobbleZ += this.wobbleVelZ * dt;
+
+        let happyWobble = 0;
+        if (this.happyTimer > 0) {
+          this.happyTimer = Math.max(0, this.happyTimer - dt);
+          happyWobble = Math.sin(elapsed * 26) * 0.12 * (this.happyTimer / 1.4);
+        }
+
+        const sy = 1 + this.springPos * 0.22;
+        const sxz = 1 / Math.sqrt(Math.max(0.58, sy));
+        this.bodyRig.scale.set(
+          sxz + this.wobbleX * 0.035,
+          Math.max(0.68, sy),
+          sxz + this.wobbleZ * 0.035
+        );
+        this.bodyRig.rotation.z = this.wobbleX * 0.055 + happyWobble;
+        this.bodyRig.rotation.x = this.wobbleZ * 0.045;
+
+        // Visible snacks inside translucent stomach slosh along with stretch & bounce!
+        for (let i = this.stomachItems.length - 1; i >= 0; i--) {
+          const item = this.stomachItems[i];
+          if (item.dissolving) {
+            item.scale = THREE.MathUtils.lerp(item.scale, 0, dt * 3.5);
+            if (item.scale < 0.03) {
+              this.stomachGroup.remove(item.mesh);
+              item.mesh.geometry.dispose();
+              item.mesh.material.dispose();
+              this.stomachItems.splice(i, 1);
+              continue;
+            }
+          } else {
+            item.scale = THREE.MathUtils.lerp(item.scale, item.targetScale, dt * 6);
+          }
+          item.mesh.scale.setScalar(item.scale);
+          item.mesh.position.set(
+            item.baseOffset.x + Math.sin(elapsed * 2.4 + item.phase) * 0.03 - this.wobbleX * 0.04 + this.pullVector.x * 0.16,
+            item.baseOffset.y + Math.cos(elapsed * 2.1 + item.phase) * 0.03 - this.springPos * 0.08 + this.pullVector.y * 0.16,
+            item.baseOffset.z + Math.sin(elapsed * 1.8 + item.phase) * 0.025 + this.pullVector.z * 0.16
+          );
+        }
+
+        if (this.greetTimer > 0) {
+          this.greetTimer = Math.max(0, this.greetTimer - dt);
+        }
+      }
+
+      updateFoodFlight(dt, mouthTargetWorld) {
+        if (!this.activeFood) return;
+        const f = this.activeFood;
+        f.t += dt / f.duration;
+
+        if (f.t >= 1) {
+          scene.remove(f.mesh);
+          spawnParticles(mouthTargetWorld, f.color, 9);
+          this.addFoodToStomach(f.color);
+          f.mesh.geometry.dispose();
+          f.mesh.material.dispose();
+          this.activeFood = null;
+          return;
+        }
+
+        const ease = f.t < 0.5 ? 2 * f.t * f.t : 1 - Math.pow(-2 * f.t + 2, 2) / 2;
+        const pos = new THREE.Vector3().lerpVectors(f.startPos, mouthTargetWorld, ease);
+        pos.y += Math.sin(f.t * Math.PI) * 0.45;
+        f.mesh.position.copy(pos);
+        f.mesh.scale.setScalar(1 - ease * 0.35);
+      }
+    }
+
+    // =========================================================================
+    // 6. FOUR SUBDIVIDED PROCEDURAL JELLY SPECIES
+    // =========================================================================
+
+    // -------------------------------------------------------------------------
+    // SPECIES 1: JELLY CHAMELEON
+    // -------------------------------------------------------------------------
+    class JellyChameleon extends JellyCreature {
+      constructor(palette) {
+        super('chameleon');
+
+        // Translucent amber jelly branch (mounted on root -> stays rigid & keeps amber color)
+        const branchCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(-2.3, -0.45, -0.25),
+          new THREE.Vector3(-0.9, -0.28, 0.05),
+          new THREE.Vector3(0.5, -0.24, 0.0),
+          new THREE.Vector3(2.2, -0.52, -0.15)
+        ]);
+        const branchMat = new THREE.MeshPhysicalMaterial({
+          color: 0xd99b52,
+          attenuationColor: 0x8a4b12,
+          attenuationDistance: 1.2,
+          transmission: 0.78,
+          roughness: 0.16,
+          ior: 1.45,
+          thickness: 1.2,
+          clearcoat: 0.9
+        });
+        const branch = new THREE.Mesh(new THREE.TubeGeometry(branchCurve, 44, 0.13, 16, false), branchMat);
+        branch.castShadow = true;
+        branch.receiveShadow = true;
+        this.root.add(branch);
+
+        const leafMat = new THREE.MeshPhysicalMaterial({
+          color: 0x74db8f,
+          attenuationColor: 0x268542,
+          transmission: 0.85,
+          roughness: 0.12,
+          thickness: 0.6,
+          clearcoat: 1.0
+        });
+        [[-1.65, -0.22, 0.08, 0.5], [1.55, -0.26, -0.05, -0.6]].forEach(([x, y, z, rz]) => {
+          const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.24, 20, 14), leafMat);
+          leaf.scale.set(1.3, 0.18, 0.7);
+          leaf.position.set(x, y, z);
+          leaf.rotation.set(0.25, 0.3, rz);
+          leaf.castShadow = true;
+          this.root.add(leaf);
+        });
+
+        this.bodyRig.position.set(0, 0.28, 0);
+
+        // Single unified shader jelly material -> seamless head-to-tail color ripple & stretch!
+        const mainMat = this.registerJellyMat(createJellyMaterial(palette, 0.88, this.sharedUniforms));
+
+        // HEAD GROUP
+        this.headGroup = new THREE.Group();
+        this.headGroup.position.set(0.76, 0.24, 0);
+        this.bodyRig.add(this.headGroup);
+
+        const headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.42, 42, 34), mainMat);
+        headMesh.scale.set(1.22, 0.95, 0.85);
+        headMesh.castShadow = true;
+        this.headGroup.add(headMesh);
+
+        const crest = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.48, 32, 12), mainMat);
+        crest.position.set(-0.22, 0.34, 0);
+        crest.rotation.z = 0.52;
+        crest.scale.set(0.85, 1.0, 0.62);
+        crest.castShadow = true;
+        this.headGroup.add(crest);
+
+        // Turret Eyes
+        this.leftEyeTurret = new THREE.Group();
+        this.leftEyeTurret.position.set(0.14, 0.12, 0.32);
+        const coneL = new THREE.Mesh(new THREE.SphereGeometry(0.15, 24, 20), mainMat);
+        coneL.scale.set(1.0, 1.0, 0.78);
+        this.leftEyeTurret.add(coneL);
+        const pupilL = createGlossyEye(0.075);
+        pupilL.position.set(0.02, 0, 0.10);
+        this.leftEyeTurret.add(pupilL);
+        this.registerAttachment(pupilL);
+        this.headGroup.add(this.leftEyeTurret);
+
+        this.rightEyeTurret = new THREE.Group();
+        this.rightEyeTurret.position.set(0.14, 0.12, -0.32);
+        const coneR = new THREE.Mesh(new THREE.SphereGeometry(0.15, 24, 20), mainMat);
+        coneR.scale.set(1.0, 1.0, 0.78);
+        this.rightEyeTurret.add(coneR);
+        const pupilR = createGlossyEye(0.075);
+        pupilR.position.set(0.02, 0, -0.10);
+        pupilR.rotation.y = Math.PI;
+        this.rightEyeTurret.add(pupilR);
+        this.registerAttachment(pupilR);
+        this.headGroup.add(this.rightEyeTurret);
+
+        // Pink jelly tongue
+        const tongueGeo = new THREE.CylinderGeometry(0.032, 0.045, 1.0, 14, 8);
+        tongueGeo.translate(0, 0.5, 0);
+        tongueGeo.rotateX(Math.PI / 2);
+        this.tongueMesh = new THREE.Mesh(
+          tongueGeo,
+          new THREE.MeshPhysicalMaterial({
+            color: 0xff6b9d,
+            transmission: 0.75,
+            roughness: 0.1,
+            clearcoat: 1.0,
+            attenuationColor: 0xcc1f5c
+          })
+        );
+        this.tongueMesh.position.set(0.46, -0.06, 0);
+        this.tongueMesh.visible = false;
+        this.tongueMesh.userData.noGrab = true;
+        this.headGroup.add(this.tongueMesh);
+
+        // High-subdivision torso
+        const torsoFront = new THREE.Mesh(new THREE.SphereGeometry(0.56, 46, 38), mainMat);
+        torsoFront.scale.set(1.2, 1.02, 0.76);
+        torsoFront.position.set(0.18, 0.18, 0);
+        torsoFront.castShadow = true;
+        this.bodyRig.add(torsoFront);
+
+        const torsoBack = new THREE.Mesh(new THREE.SphereGeometry(0.50, 44, 36), mainMat);
+        torsoBack.scale.set(1.25, 0.92, 0.72);
+        torsoBack.position.set(-0.34, 0.12, 0);
+        torsoBack.castShadow = true;
+        this.bodyRig.add(torsoBack);
+
+        this.stomachGroup.position.set(0.02, 0.10, 0);
+        this.bodyRig.add(this.stomachGroup);
+
+        // Dorsal jelly ridge spikes
+        for (let i = 0; i < 8; i++) {
+          const t = i / 7;
+          const x = THREE.MathUtils.lerp(0.42, -0.66, t);
+          const y = 0.68 - Math.pow(t - 0.35, 2) * 0.45;
+          const spike = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.15, 16, 6), mainMat);
+          spike.position.set(x, y, 0);
+          spike.rotation.z = 0.18 + t * 0.3;
+          this.bodyRig.add(spike);
+        }
+
+        // 4 clinging legs
+        const legConfigs = [
+          [0.38, -0.22, 0.28, -0.3],
+          [0.38, -0.22, -0.28, 0.3],
+          [-0.42, -0.24, 0.26, -0.25],
+          [-0.42, -0.24, -0.26, 0.25]
+        ];
+        legConfigs.forEach(([x, y, z, rx]) => {
+          const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.095, 0.32, 14, 24), mainMat);
+          leg.position.set(x, y, z);
+          leg.rotation.set(rx, 0, x > 0 ? 0.2 : -0.2);
+          leg.castShadow = true;
+          this.bodyRig.add(leg);
+        });
+
+        // High-subdivision Coiled Spiral Tail
+        const tailPts = [];
+        for (let i = 0; i <= 32; i++) {
+          const t = i / 32;
+          if (t < 0.35) {
+            const k = t / 0.35;
+            tailPts.push(new THREE.Vector3(-0.72 - k * 0.58, 0.06 - k * 0.26, 0));
+          } else {
+            const k = (t - 0.35) / 0.65;
+            const angle = k * Math.PI * 2.35;
+            const r = 0.36 * (1 - k * 0.62);
+            tailPts.push(new THREE.Vector3(
+              -1.30 - Math.sin(angle) * r,
+              -0.54 + Math.cos(angle) * r,
+              k * 0.04
+            ));
+          }
+        }
+        const tailCurve = new THREE.CatmullRomCurve3(tailPts);
+        const tubularSegs = 72;
+        const radialSegs = 20;
+        const tailGeo = new THREE.TubeGeometry(tailCurve, tubularSegs, 0.11, radialSegs, false);
+        const posAttr = tailGeo.attributes.position;
+        const v = new THREE.Vector3();
+        for (let i = 0; i < posAttr.count; i++) {
+          const ringIdx = Math.floor(i / (radialSegs + 1));
+          const ratio = ringIdx / tubularSegs;
+          const center = tailCurve.getPointAt(Math.min(1, ratio));
+          v.fromBufferAttribute(posAttr, i);
+          v.sub(center).multiplyScalar(1 - ratio * 0.62).add(center);
+          posAttr.setXYZ(i, v.x, v.y, v.z);
+        }
+        tailGeo.computeVertexNormals();
+        this.tailMesh = new THREE.Mesh(tailGeo, mainMat);
+        this.tailMesh.castShadow = true;
+        this.bodyRig.add(this.tailMesh);
+      }
+
+      update(dt, elapsed, mouseNDC, speed, bounce) {
+        this.updateSpringAndStomach(dt, elapsed, bounce);
+
+        const breath = Math.sin(elapsed * 2.2 * speed);
+        this.bodyRig.position.y = 0.28 + breath * 0.025;
+
+        const lookScale = this.isStretching ? 0.15 : 1.0;
+        this.headGroup.rotation.y = THREE.MathUtils.lerp(this.headGroup.rotation.y, mouseNDC.x * 0.28 * lookScale, dt * 4);
+        this.headGroup.rotation.z = THREE.MathUtils.lerp(this.headGroup.rotation.z, mouseNDC.y * 0.22 * lookScale + (this.greetTimer > 0 ? Math.sin(elapsed * 14) * 0.18 : 0), dt * 5);
+
+        this.leftEyeTurret.rotation.y = THREE.MathUtils.lerp(this.leftEyeTurret.rotation.y, mouseNDC.x * 0.55, dt * 7);
+        this.leftEyeTurret.rotation.x = THREE.MathUtils.lerp(this.leftEyeTurret.rotation.x, -mouseNDC.y * 0.45, dt * 7);
+        this.rightEyeTurret.rotation.y = THREE.MathUtils.lerp(this.rightEyeTurret.rotation.y, mouseNDC.x * 0.45, dt * 5);
+        this.rightEyeTurret.rotation.x = THREE.MathUtils.lerp(this.rightEyeTurret.rotation.x, -mouseNDC.y * 0.35, dt * 5);
+
+        this.tailMesh.rotation.z = Math.sin(elapsed * 1.6 * speed) * 0.04;
+
+        // Tongue-snap feeding
+        if (this.activeFood) {
+          const f = this.activeFood;
+          f.t += dt / f.duration;
+          const mouthWorld = new THREE.Vector3(0.46, -0.06, 0);
+          this.headGroup.localToWorld(mouthWorld);
+
+          if (f.t < 0.45) {
+            const hoverX = 1.65 + Math.sin(elapsed * 12) * 0.08;
+            const hoverY = 0.72 + Math.cos(elapsed * 14) * 0.08;
+            const hoverZ = 0.35;
+            f.mesh.position.lerp(new THREE.Vector3(hoverX, hoverY, hoverZ), dt * 6);
+            this.tongueMesh.visible = false;
+          } else if (f.t < 0.68) {
+            const ext = (f.t - 0.45) / 0.23;
+            this.tongueMesh.visible = true;
+            const dist = mouthWorld.distanceTo(f.mesh.position);
+            this.tongueMesh.lookAt(f.mesh.position);
+            this.tongueMesh.scale.set(1, 1, Math.max(0.05, dist * ext));
+          } else if (f.t < 1.0) {
+            const ret = 1 - (f.t - 0.68) / 0.32;
+            const targetPos = new THREE.Vector3().lerpVectors(mouthWorld, f.mesh.position, ret);
+            f.mesh.position.copy(targetPos);
+            const dist = mouthWorld.distanceTo(targetPos);
+            this.tongueMesh.visible = dist > 0.08;
+            this.tongueMesh.lookAt(targetPos);
+            this.tongueMesh.scale.set(1, 1, Math.max(0.05, dist));
+          } else {
+            this.tongueMesh.visible = false;
+            scene.remove(f.mesh);
+            spawnParticles(mouthWorld, f.color, 10);
+            this.addFoodToStomach(f.color);
+            f.mesh.geometry.dispose();
+            f.mesh.material.dispose();
+            this.activeFood = null;
+          }
+        } else {
+          this.tongueMesh.visible = false;
+        }
+
+        this.syncUniformMatricesAndAttachments();
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // SPECIES 2: JELLY OCTOPUS (Radial Crown-to-Tentacle Color Ripple + Pullable Tentacles)
+    // -------------------------------------------------------------------------
+    class JellyOctopus extends JellyCreature {
+      constructor(palette) {
+        super('octopus');
+        this.bodyRig.position.set(0, 0.15, 0);
+
+        const mainMat = this.registerJellyMat(createJellyMaterial(palette, 0.90, this.sharedUniforms));
+        const suckerMat = this.registerJellyMat(
+          createJellyMaterial(palette, 0.78, this.sharedUniforms, { color: palette.accent }),
+          true
+        );
+
+        // High-subdivision bulbous head
+        const headGeo = new THREE.SphereGeometry(0.74, 52, 42);
+        const pos = headGeo.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+          const taper = y > 0 ? 1 + y * 0.12 : 1 + y * 0.22;
+          pos.setXYZ(i, x * taper, y * 1.08, z * taper);
+        }
+        headGeo.computeVertexNormals();
+        this.mantle = new THREE.Mesh(headGeo, mainMat);
+        this.mantle.position.set(0, 0.52, 0);
+        this.mantle.castShadow = true;
+        this.bodyRig.add(this.mantle);
+
+        this.stomachGroup.position.set(0, 0.55, 0);
+        this.bodyRig.add(this.stomachGroup);
+
+        // Glossy eyes & rosy cheeks ride along with jelly stretch
+        this.eyeL = createGlossyEye(0.115);
+        this.eyeL.position.set(-0.27, 0.24, 0.64);
+        this.bodyRig.add(this.eyeL);
+        this.registerAttachment(this.eyeL);
+
+        this.eyeR = createGlossyEye(0.115);
+        this.eyeR.position.set(0.27, 0.24, 0.64);
+        this.bodyRig.add(this.eyeR);
+        this.registerAttachment(this.eyeR);
+
+        const cheekMat = new THREE.MeshBasicMaterial({ color: 0xff85a1, transparent: true, opacity: 0.35 });
+        [-0.42, 0.42].forEach(x => {
+          const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.09, 14, 14), cheekMat);
+          cheek.scale.set(1.2, 0.65, 0.4);
+          cheek.position.set(x, 0.12, 0.56);
+          this.bodyRig.add(cheek);
+          this.registerAttachment(cheek);
+        });
+
+        // 8 High-Subdivision Tentacles with Suction Cups
+        this.tentacles = [];
+        const tubularSegs = 44;
+        const radialSegs = 18;
+        for (let i = 0; i < 8; i++) {
+          const angle = (i / 8) * Math.PI * 2 + Math.PI / 8;
+          const pivot = new THREE.Group();
+          pivot.position.set(Math.sin(angle) * 0.38, -0.05, Math.cos(angle) * 0.38);
+          pivot.rotation.y = angle;
+
+          const pts = [
+            new THREE.Vector3(0, 0, 0),
+            new THREE.Vector3(0, -0.22, 0.35),
+            new THREE.Vector3(0, -0.42, 0.82),
+            new THREE.Vector3(0, -0.35, 1.24),
+            new THREE.Vector3(0, -0.10, 1.46)
+          ];
+          const curve = new THREE.CatmullRomCurve3(pts);
+          const tubeGeo = new THREE.TubeGeometry(curve, tubularSegs, 0.15, radialSegs, false);
+          const pAttr = tubeGeo.attributes.position;
+          const v = new THREE.Vector3();
+          for (let k = 0; k < pAttr.count; k++) {
+            const ring = Math.floor(k / (radialSegs + 1));
+            const ratio = ring / tubularSegs;
+            const c = curve.getPointAt(Math.min(1, ratio));
+            v.fromBufferAttribute(pAttr, k);
+            v.sub(c).multiplyScalar(1 - ratio * 0.72).add(c);
+            pAttr.setXYZ(k, v.x, v.y, v.z);
+          }
+          tubeGeo.computeVertexNormals();
+          const mesh = new THREE.Mesh(tubeGeo, mainMat);
+          mesh.castShadow = true;
+          pivot.add(mesh);
+
+          for (let s = 1; s <= 5; s++) {
+            const st = s * 0.16;
+            const pt = curve.getPointAt(st);
+            const r = 0.048 * (1 - st * 0.55);
+            const cup = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 12), suckerMat);
+            cup.position.set(pt.x, pt.y - 0.10 * (1 - st * 0.6), pt.z);
+            cup.scale.set(1, 0.5, 1);
+            pivot.add(cup);
+          }
+
+          this.bodyRig.add(pivot);
+          this.tentacles.push({ pivot, baseAngle: angle, idx: i });
+        }
+      }
+
+      update(dt, elapsed, mouseNDC, speed, bounce) {
+        this.updateSpringAndStomach(dt, elapsed, bounce);
+
+        const bob = Math.sin(elapsed * 2.0 * speed) * 0.08;
+        this.bodyRig.position.y = 0.15 + bob;
+
+        if (!this.isStretching) {
+          this.bodyRig.rotation.y = THREE.MathUtils.lerp(this.bodyRig.rotation.y, mouseNDC.x * 0.42, dt * 3.5);
+          this.mantle.rotation.z = THREE.MathUtils.lerp(this.mantle.rotation.z, -mouseNDC.x * 0.14, dt * 4);
+          this.mantle.rotation.x = THREE.MathUtils.lerp(this.mantle.rotation.x, mouseNDC.y * 0.12, dt * 4);
+        }
+
+        const waveScale = this.isStretching ? 0.35 : 1.0;
+        this.tentacles.forEach(({ pivot, idx }) => {
+          const isFront = (idx === 0 || idx === 7);
+          if (this.greetTimer > 0 && isFront) {
+            const lift = -0.85 - Math.sin(elapsed * 12 + idx) * 0.22;
+            const wave = Math.sin(elapsed * 14 + idx * 2) * 0.35;
+            pivot.rotation.x = THREE.MathUtils.lerp(pivot.rotation.x, lift, dt * 8);
+            pivot.rotation.z = THREE.MathUtils.lerp(pivot.rotation.z, wave, dt * 8);
+          } else {
+            const targetX = Math.sin(elapsed * 2.6 * speed + idx * 0.9) * 0.18 * waveScale;
+            const targetZ = Math.cos(elapsed * 2.2 * speed + idx * 0.7) * 0.09 * waveScale;
+            pivot.rotation.x = THREE.MathUtils.lerp(pivot.rotation.x, targetX, dt * 5);
+            pivot.rotation.z = THREE.MathUtils.lerp(pivot.rotation.z, targetZ, dt * 5);
+          }
+        });
+
+        const mouthWorld = new THREE.Vector3(0, 0.08, 0.38);
+        this.bodyRig.localToWorld(mouthWorld);
+        this.updateFoodFlight(dt, mouthWorld);
+
+        this.syncUniformMatricesAndAttachments();
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // SPECIES 3: JELLY SEA TURTLE (Two-Tone Synchronized Head->Tail Ripple + Smooth Flippers)
+    // -------------------------------------------------------------------------
+    class JellyTurtle extends JellyCreature {
+      constructor(palette) {
+        super('turtle');
+        this.bodyRig.position.set(0, 0.18, 0);
+
+        const shellMat = this.registerJellyMat(
+          createJellyMaterial(palette, 0.89, this.sharedUniforms, { thickness: 2.3 })
+        );
+        const limbMat = this.registerJellyMat(
+          createJellyMaterial(palette, 0.91, this.sharedUniforms, {
+            color: palette.accent,
+            atten: palette.hex,
+            thickness: 1.5
+          }),
+          true
+        );
+
+        // High-subdivision Domed Carapace
+        const shellGeo = new THREE.SphereGeometry(0.92, 52, 36, 0, Math.PI * 2, 0, Math.PI * 0.56);
+        const shellMesh = new THREE.Mesh(shellGeo, shellMat);
+        shellMesh.scale.set(0.88, 0.56, 1.15);
+        shellMesh.position.y = -0.02;
+        shellMesh.castShadow = true;
+        this.bodyRig.add(shellMesh);
+
+        // Smooth rounded hexagonal jelly scute plates (high radial segments so they bend cleanly when pulled!)
+        function createRoundedHexScute(rx, rz) {
+          const geo = new THREE.CylinderGeometry(rx, rx * 1.12, 0.085, 24, 4);
+          const pos = geo.attributes.position;
+          for (let i = 0; i < pos.count; i++) {
+            const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+            const r = Math.hypot(x, z);
+            if (r > 0.001) {
+              const ang = Math.atan2(z, x);
+              const hexMod = 1.0 + 0.055 * Math.cos(6 * ang);
+              pos.setXYZ(i, x * hexMod, y, z * hexMod * (rz / rx));
+            }
+          }
+          geo.computeVertexNormals();
+          return geo;
+        }
+        const scuteCoords = [
+          [0, 0.45, 0.02, 0.34, 0.38],
+          [0, 0.38, 0.52, 0.25, 0.28],
+          [0, 0.36, -0.48, 0.25, 0.28],
+          [-0.42, 0.30, 0.22, 0.24, 0.28],
+          [0.42, 0.30, 0.22, 0.24, 0.28],
+          [-0.40, 0.28, -0.26, 0.22, 0.26],
+          [0.40, 0.28, -0.26, 0.22, 0.26]
+        ];
+        scuteCoords.forEach(([x, y, z, rx, rz]) => {
+          const plate = new THREE.Mesh(createRoundedHexScute(rx, rz), shellMat);
+          plate.position.set(x, y, z);
+          plate.rotation.z = -x * 0.58;
+          plate.rotation.x = z * 0.42;
+          this.bodyRig.add(plate);
+        });
+
+        // Translucent Belly Plastron
+        const belly = new THREE.Mesh(new THREE.SphereGeometry(0.84, 44, 32), limbMat);
+        belly.scale.set(0.86, 0.24, 1.08);
+        belly.position.y = -0.06;
+        belly.castShadow = true;
+        this.bodyRig.add(belly);
+
+        this.stomachGroup.position.set(0, 0.06, 0.05);
+        this.bodyRig.add(this.stomachGroup);
+
+        // Head
+        this.headGroup = new THREE.Group();
+        this.headGroup.position.set(0, 0.02, 1.18);
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.28, 36, 28), limbMat);
+        head.scale.set(0.95, 0.85, 1.18);
+        head.castShadow = true;
+        this.headGroup.add(head);
+
+        const eyeL = createGlossyEye(0.068);
+        eyeL.position.set(-0.20, 0.08, 0.16);
+        this.headGroup.add(eyeL);
+        this.registerAttachment(eyeL);
+
+        const eyeR = createGlossyEye(0.068);
+        eyeR.position.set(0.20, 0.08, 0.16);
+        this.headGroup.add(eyeR);
+        this.registerAttachment(eyeR);
+        this.bodyRig.add(this.headGroup);
+
+        // Tail
+        const tail = new THREE.Mesh(new THREE.ConeGeometry(0.10, 0.34, 20, 8), limbMat);
+        tail.rotation.x = -Math.PI / 2;
+        tail.position.set(0, -0.04, -1.08);
+        this.bodyRig.add(tail);
+
+        // High-subdivision Front Flippers
+        function createFlipper(side) {
+          const pivot = new THREE.Group();
+          pivot.position.set(side * 0.64, -0.04, 0.52);
+          const geo = new THREE.SphereGeometry(0.46, 36, 26);
+          const mesh = new THREE.Mesh(geo, limbMat);
+          mesh.scale.set(1.65, 0.18, 0.58);
+          mesh.position.set(side * 0.56, 0, -0.14);
+          mesh.rotation.y = side * 0.42;
+          mesh.castShadow = true;
+          pivot.add(mesh);
+          return pivot;
+        }
+        this.flipperL = createFlipper(-1);
+        this.flipperR = createFlipper(1);
+        this.bodyRig.add(this.flipperL, this.flipperR);
+
+        // High-subdivision Rear Flippers
+        function createRearFlipper(side) {
+          const pivot = new THREE.Group();
+          pivot.position.set(side * 0.45, -0.06, -0.78);
+          const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.26, 28, 22), limbMat);
+          mesh.scale.set(1.05, 0.18, 1.45);
+          mesh.position.set(side * 0.18, 0, -0.24);
+          mesh.rotation.y = -side * 0.35;
+          mesh.castShadow = true;
+          pivot.add(mesh);
+          return pivot;
+        }
+        this.rearL = createRearFlipper(-1);
+        this.rearR = createRearFlipper(1);
+        this.bodyRig.add(this.rearL, this.rearR);
+      }
+
+      update(dt, elapsed, mouseNDC, speed, bounce) {
+        this.updateSpringAndStomach(dt, elapsed, bounce);
+
+        const boost = this.greetTimer > 0 ? 2.6 : 1.0;
+        const swimPhase = elapsed * 2.4 * speed * boost;
+
+        this.bodyRig.position.y = 0.18 + Math.sin(swimPhase) * 0.08;
+        if (!this.isStretching) {
+          this.bodyRig.rotation.y = THREE.MathUtils.lerp(this.bodyRig.rotation.y, mouseNDC.x * 0.48, dt * 3.2);
+          this.bodyRig.rotation.x = THREE.MathUtils.lerp(this.bodyRig.rotation.x, -mouseNDC.y * 0.28 + Math.cos(swimPhase) * 0.06, dt * 3.2);
+          this.headGroup.rotation.y = THREE.MathUtils.lerp(this.headGroup.rotation.y, mouseNDC.x * 0.3, dt * 5);
+          this.headGroup.rotation.x = THREE.MathUtils.lerp(this.headGroup.rotation.x, -mouseNDC.y * 0.22, dt * 5);
+        }
+
+        const flapAmp = this.isStretching ? 0.18 : 0.42;
+        const flap = Math.sin(swimPhase) * flapAmp;
+        const twist = Math.cos(swimPhase) * 0.25 * (this.isStretching ? 0.4 : 1.0);
+        this.flipperL.rotation.z = -flap;
+        this.flipperL.rotation.x = twist;
+        this.flipperR.rotation.z = flap;
+        this.flipperR.rotation.x = twist;
+
+        this.rearL.rotation.z = Math.sin(swimPhase - 1.2) * 0.16;
+        this.rearR.rotation.z = -Math.sin(swimPhase - 1.2) * 0.16;
+
+        const mouthWorld = new THREE.Vector3(0, -0.02, 0.32);
+        this.headGroup.localToWorld(mouthWorld);
+        this.updateFoodFlight(dt, mouthWorld);
+
+        this.syncUniformMatricesAndAttachments();
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // SPECIES 4: JELLY AXOLOTL (Ultra-Clear Belly + Head->Tail Color Ripple + Stretchy Gills)
+    // -------------------------------------------------------------------------
+    class JellyAxolotl extends JellyCreature {
+      constructor(palette) {
+        super('axolotl');
+        this.bodyRig.position.set(0, 0.05, 0);
+
+        const bodyMat = this.registerJellyMat(
+          createJellyMaterial(palette, 0.94, this.sharedUniforms, {
+            ior: 1.38,
+            thickness: 1.8,
+            attenuationDistance: 2.1
+          })
+        );
+        const gillMat = this.registerJellyMat(
+          createJellyMaterial(palette, 0.72, this.sharedUniforms, {
+            color: '#ff5d8f',
+            atten: '#c9184a',
+            thickness: 0.9
+          }),
+          true
+        );
+
+        // Wide cute head
+        this.headGroup = new THREE.Group();
+        this.headGroup.position.set(0, 0.04, 0.85);
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.46, 44, 34), bodyMat);
+        head.scale.set(1.25, 0.82, 1.02);
+        head.castShadow = true;
+        this.headGroup.add(head);
+
+        const eyeL = createGlossyEye(0.072);
+        eyeL.position.set(-0.30, 0.10, 0.34);
+        this.headGroup.add(eyeL);
+        this.registerAttachment(eyeL);
+
+        const eyeR = createGlossyEye(0.072);
+        eyeR.position.set(0.30, 0.10, 0.34);
+        this.headGroup.add(eyeR);
+        this.registerAttachment(eyeR);
+
+        const smileCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(-0.18, -0.05, 0.43),
+          new THREE.Vector3(0, -0.10, 0.46),
+          new THREE.Vector3(0.18, -0.05, 0.43)
+        ]);
+        const smile = new THREE.Mesh(
+          new THREE.TubeGeometry(smileCurve, 20, 0.016, 10, false),
+          new THREE.MeshBasicMaterial({ color: 0x3a2e34, transparent: true, opacity: 0.55 })
+        );
+        this.headGroup.add(smile);
+        this.registerAttachment(smile);
+
+        // 3 Pairs of Feathery External Gills
+        this.gillGroups = [];
+        [-1, 1].forEach(side => {
+          const angles = [0.45, 0.02, -0.40];
+          angles.forEach((a, idx) => {
+            const gPivot = new THREE.Group();
+            gPivot.position.set(side * 0.46, 0.14 - idx * 0.10, -0.10);
+            gPivot.rotation.z = side * a;
+            gPivot.rotation.y = -side * 0.25;
+
+            const stalk = new THREE.Mesh(new THREE.CapsuleGeometry(0.036, 0.42, 10, 16), gillMat);
+            stalk.rotation.z = Math.PI / 2;
+            stalk.position.x = side * 0.22;
+            stalk.castShadow = true;
+            gPivot.add(stalk);
+
+            for (let f = 0; f < 4; f++) {
+              const bud = new THREE.Mesh(new THREE.SphereGeometry(0.052, 12, 10), gillMat);
+              bud.scale.set(0.7, 1.5, 0.7);
+              bud.position.set(side * (0.14 + f * 0.095), 0.065, (f % 2 ? 0.03 : -0.03));
+              gPivot.add(bud);
+            }
+            this.headGroup.add(gPivot);
+            this.gillGroups.push({ gPivot, side, idx });
+          });
+        });
+        this.bodyRig.add(this.headGroup);
+
+        // High-subdivision ultra-clear torso
+        const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 0.88, 28, 48), bodyMat);
+        torso.rotation.x = Math.PI / 2;
+        torso.scale.set(1.06, 1.0, 0.86);
+        torso.position.set(0, 0.0, 0.04);
+        torso.castShadow = true;
+        this.bodyRig.add(torso);
+
+        this.stomachGroup.position.set(0, 0.0, 0.08);
+        this.bodyRig.add(this.stomachGroup);
+        this.addSeededBellySnacks();
+
+        // 4 Stubby Cute Legs
+        const legPos = [
+          [-0.42, -0.22, 0.40, 0.4],
+          [0.42, -0.22, 0.40, -0.4],
+          [-0.40, -0.22, -0.36, 0.4],
+          [0.40, -0.22, -0.36, -0.4]
+        ];
+        this.legs = [];
+        legPos.forEach(([x, y, z, rz]) => {
+          const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.24, 12, 20), bodyMat);
+          leg.position.set(x, y, z);
+          leg.rotation.z = rz;
+          leg.castShadow = true;
+          this.bodyRig.add(leg);
+          this.legs.push(leg);
+        });
+
+        // High-subdivision Swimming Tail + Ribbon Fin
+        this.tailGroup = new THREE.Group();
+        this.tailGroup.position.set(0, 0.0, -0.62);
+        const tailCore = new THREE.Mesh(new THREE.ConeGeometry(0.28, 1.38, 32, 16), bodyMat);
+        tailCore.rotation.x = -Math.PI / 2;
+        tailCore.position.z = -0.68;
+        tailCore.scale.set(0.65, 1.0, 0.9);
+        tailCore.castShadow = true;
+        this.tailGroup.add(tailCore);
+
+        const fin = new THREE.Mesh(new THREE.SphereGeometry(0.55, 36, 24), bodyMat);
+        fin.scale.set(0.10, 0.62, 1.48);
+        fin.position.set(0, 0.08, -0.62);
+        this.tailGroup.add(fin);
+        this.bodyRig.add(this.tailGroup);
+      }
+
+      addSeededBellySnacks() {
+        [0xffd166, 0x72efdd].forEach((col, i) => {
+          const pellet = new THREE.Mesh(
+            new THREE.SphereGeometry(0.08, 14, 14),
+            new THREE.MeshPhysicalMaterial({
+              color: col,
+              emissive: new THREE.Color(col).multiplyScalar(0.38),
+              roughness: 0.18,
+              clearcoat: 0.9
+            })
+          );
+          pellet.userData.noGrab = true;
+          const offset = new THREE.Vector3(i === 0 ? -0.10 : 0.11, -0.02, i === 0 ? 0.10 : -0.12);
+          pellet.position.copy(offset);
+          this.stomachGroup.add(pellet);
+          this.stomachItems.push({
+            mesh: pellet,
+            baseOffset: offset,
+            phase: i * 2.1,
+            scale: 0.92,
+            targetScale: 0.92,
+            dissolving: false
+          });
+        });
+      }
+
+      update(dt, elapsed, mouseNDC, speed, bounce) {
+        this.updateSpringAndStomach(dt, elapsed, bounce);
+
+        const wave = elapsed * 2.3 * speed;
+        this.bodyRig.position.y = 0.05 + Math.sin(wave) * 0.06;
+
+        if (!this.isStretching) {
+          this.headGroup.rotation.y = THREE.MathUtils.lerp(this.headGroup.rotation.y, mouseNDC.x * 0.42, dt * 4.5);
+          this.headGroup.rotation.x = THREE.MathUtils.lerp(this.headGroup.rotation.x, -mouseNDC.y * 0.25, dt * 4.5);
+        }
+
+        const tailAmp = this.greetTimer > 0 ? 0.55 : (this.isStretching ? 0.08 : 0.22);
+        const tailFreq = this.greetTimer > 0 ? 11.0 : 2.8 * speed;
+        this.tailGroup.rotation.y = Math.sin(elapsed * tailFreq) * tailAmp;
+
+        this.gillGroups.forEach(({ gPivot, side, idx }) => {
+          const flare = this.greetTimer > 0 ? Math.sin(elapsed * 15 + idx) * 0.24 : 0;
+          gPivot.rotation.y = -side * 0.25 + Math.sin(wave * 1.4 + idx) * 0.12 + flare;
+        });
+
+        this.legs.forEach((leg, i) => {
+          leg.rotation.x = Math.sin(wave + i * 1.5) * 0.22;
+        });
+
+        const mouthWorld = new THREE.Vector3(0, -0.06, 0.48);
+        this.headGroup.localToWorld(mouthWorld);
+        this.updateFoodFlight(dt, mouthWorld);
+
+        this.syncUniformMatricesAndAttachments();
+      }
+    }
+
+    // =========================================================================
+    // 7. APP STATE, SPECIES SWITCHING & HUD BINDINGS
+    // =========================================================================
+    const state = {
+      currentKey: 'chameleon',
+      palette: PALETTES[0],
+      softness: 1.0,
+      bounce: 1.0,
+      transmission: 0.88,
+      speed: 1.0,
+      mouseNDC: new THREE.Vector2(0, 0),
+      mouseActiveTime: 0,
+      hasInteracted: false
+    };
+
+    const creatures = {};
+    let activeCreature = null;
+    let switchingAnim = null;
+    let cameraLerp = null;
+
+    function getOrCreateCreature(key) {
+      if (!creatures[key]) {
+        const meta = SPECIES_META[key];
+        const pal = PALETTES.find(p => p.id === meta.defaultPalette) || PALETTES[0];
+        if (key === 'chameleon') creatures[key] = new JellyChameleon(pal);
+        if (key === 'octopus')   creatures[key] = new JellyOctopus(pal);
+        if (key === 'turtle')    creatures[key] = new JellyTurtle(pal);
+        if (key === 'axolotl')   creatures[key] = new JellyAxolotl(pal);
+      }
+      return creatures[key];
+    }
+
+    function updateFedMetric(count) {
+      document.getElementById('metric-fed').textContent = `${count} 颗`;
+    }
+
+    function updateHUDForSpecies(key) {
+      const meta = SPECIES_META[key];
+      document.getElementById('species-latin').textContent = meta.latin;
+      document.getElementById('species-title').textContent = meta.title;
+      document.getElementById('species-poetic').textContent = meta.poetic;
+      document.getElementById('species-desc').textContent = meta.desc;
+      document.getElementById('metric-ior').textContent = meta.ior;
+      document.getElementById('metric-water').textContent = meta.water;
+
+      const c = getOrCreateCreature(key);
+      updateFedMetric(c.fedCount);
+
+      const defPal = PALETTES.find(p => p.id === meta.defaultPalette) || PALETTES[0];
+      selectPalette(defPal, true);
+      state.transmission = meta.defaultTrans;
+      document.getElementById('slider-trans').value = meta.defaultTrans;
+      document.getElementById('val-trans').textContent = meta.defaultTrans.toFixed(2);
+      c.applyTransmission(state.transmission);
+
+      document.querySelectorAll('.species-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.species === key);
+      });
+    }
+
+    function switchSpecies(nextKey, immediate = false) {
+      if (!immediate && nextKey === state.currentKey && activeCreature) return;
+      cancelActiveGrab();
+      state.currentKey = nextKey;
+
+      const nextCreature = getOrCreateCreature(nextKey);
+      if (activeCreature && activeCreature !== nextCreature) {
+        scene.remove(activeCreature.root);
+      }
+
+      activeCreature = nextCreature;
+      scene.add(activeCreature.root);
+      updateHUDForSpecies(nextKey);
+
+      if (!immediate) {
+        activeCreature.root.scale.setScalar(0.01);
+        switchingAnim = { t: 0 };
+        activeCreature.springVel -= 5.2;
+        sfx.playBoing(1.1, 0.95);
+      } else {
+        activeCreature.root.scale.setScalar(1);
+      }
+
+      const meta = SPECIES_META[nextKey];
+      cameraLerp = {
+        targetPos: new THREE.Vector3(...meta.camPos),
+        targetLook: new THREE.Vector3(...meta.camTarget),
+        progress: 0
+      };
+    }
+
+    function selectPalette(pal, instant = false) {
+      state.palette = pal;
+      document.getElementById('color-name').textContent = pal.name;
+      document.querySelectorAll('.swatch').forEach(el => {
+        el.classList.toggle('active', el.dataset.id === pal.id);
+      });
+      if (activeCreature) {
+        activeCreature.applyPalette(pal, instant);
+      }
+      if (instant) {
+        causticLight.color.set(pal.hex);
+        causticDiscMat.color.set(pal.hex);
+      }
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2100);
+    }
+
+    function markInteracted() {
+      if (!state.hasInteracted) {
+        state.hasInteracted = true;
+        document.getElementById('interaction-hint').classList.add('faded');
+      }
+    }
+
+    // Swatch Buttons
+    const swatchGrid = document.getElementById('swatch-grid');
+    PALETTES.forEach(pal => {
+      const btn = document.createElement('button');
+      btn.className = 'swatch';
+      btn.dataset.id = pal.id;
+      btn.title = pal.name;
+      btn.style.background = `radial-gradient(circle at 32% 30%, ${pal.accent}, ${pal.hex} 62%, ${pal.atten})`;
+      btn.addEventListener('click', () => {
+        markInteracted();
+        selectPalette(pal, false);
+        showToast(`色彩正沿${SPECIES_META[state.currentKey].title}波纹扩散 · ${pal.name}`);
+        sfx.playPop();
+      });
+      swatchGrid.appendChild(btn);
+    });
+
+    document.querySelectorAll('.species-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        markInteracted();
+        switchSpecies(btn.dataset.species);
+      });
+    });
+
+    // Sliders
+    document.getElementById('slider-softness').addEventListener('input', e => {
+      state.softness = parseFloat(e.target.value);
+      document.getElementById('val-softness').textContent = state.softness.toFixed(2);
+    });
+    document.getElementById('slider-bounce').addEventListener('input', e => {
+      state.bounce = parseFloat(e.target.value);
+      document.getElementById('val-bounce').textContent = state.bounce.toFixed(2);
+    });
+    document.getElementById('slider-trans').addEventListener('input', e => {
+      state.transmission = parseFloat(e.target.value);
+      document.getElementById('val-trans').textContent = state.transmission.toFixed(2);
+      if (activeCreature) activeCreature.applyTransmission(state.transmission);
+    });
+    document.getElementById('slider-speed').addEventListener('input', e => {
+      state.speed = parseFloat(e.target.value);
+      document.getElementById('val-speed').textContent = `${state.speed.toFixed(1)}x`;
+    });
+
+    // Action Buttons
+    document.getElementById('btn-feed').addEventListener('click', () => {
+      markInteracted();
+      if (activeCreature) {
+        activeCreature.spawnFood();
+        if (state.currentKey === 'axolotl') {
+          showToast('注意看它半透明的肚子！🍬');
+        }
+      }
+    });
+    document.getElementById('btn-greet').addEventListener('click', () => {
+      markInteracted();
+      if (activeCreature) activeCreature.triggerGreet();
+    });
+    document.getElementById('btn-shake').addEventListener('click', () => {
+      markInteracted();
+      if (activeCreature) activeCreature.shake(state.bounce);
+    });
+    document.getElementById('btn-reset').addEventListener('click', () => {
+      const meta = SPECIES_META[state.currentKey];
+      cameraLerp = {
+        targetPos: new THREE.Vector3(...meta.camPos),
+        targetLook: new THREE.Vector3(...meta.camTarget),
+        progress: 0
+      };
+      sfx.playPop();
+    });
+
+    const btnSound = document.getElementById('btn-sound');
+    btnSound.addEventListener('click', () => {
+      sfx.enabled = !sfx.enabled;
+      btnSound.textContent = sfx.enabled ? '🔊' : '🔇';
+      if (sfx.enabled) sfx.playPop();
+    });
+
+    document.getElementById('mobile-toggle').addEventListener('click', () => {
+      document.getElementById('control-panel').classList.toggle('open');
+    });
+
+    // =========================================================================
+    // 8. LEFT-CLICK GRAB & STRETCH vs SHORT-CLICK POKE vs ORBIT DISPATCHER
+    // =========================================================================
+    const raycaster = new THREE.Raycaster();
+    const grabState = {
+      active: false,
+      isDragging: false,
+      pointerId: null,
+      downScreen: new THREE.Vector2(),
+      hitPointWorld: new THREE.Vector3(),
+      grabPointRig: new THREE.Vector3(),
+      hitNormalRig: new THREE.Vector3(0, 1, 0),
+      dragPlane: new THREE.Plane(),
+      planeHitWorld: new THREE.Vector3(),
+      rawWorldDelta: new THREE.Vector3(),
+      rigInvMat3: new THREE.Matrix3()
+    };
+
+    function getPointerNDC(e, target) {
+      target.set(
+        (e.clientX / window.innerWidth) * 2 - 1,
+        -(e.clientY / window.innerHeight) * 2 + 1
+      );
+      return target;
+    }
+
+    function raycastCreature(ndc) {
+      if (!activeCreature) return null;
+      raycaster.setFromCamera(ndc, camera);
+      const hits = raycaster.intersectObjects(activeCreature.bodyRig.children, true);
+      for (let i = 0; i < hits.length; i++) {
+        const h = hits[i];
+        if (!h.object.visible || h.object.userData.noGrab) continue;
+        // Skip anything nested inside stomachGroup
+        let cur = h.object;
+        let skip = false;
+        while (cur) {
+          if (cur.userData && cur.userData.noGrab) { skip = true; break; }
+          cur = cur.parent;
+        }
+        if (!skip) return h;
+      }
+      return null;
+    }
+
+    function cancelActiveGrab() {
+      if (grabState.active) {
+        grabState.active = false;
+        grabState.isDragging = false;
+        grabState.pointerId = null;
+        controls.enabled = true;
+        container.classList.remove('stretching');
+        if (activeCreature) activeCreature.endStretch(state.bounce);
+      }
+    }
+
+    const _ndcTmp = new THREE.Vector2();
+    const _camDir = new THREE.Vector3();
+    const _normalMat = new THREE.Matrix3();
+    const _worldNormal = new THREE.Vector3();
+    const _rigInv4 = new THREE.Matrix4();
+
+    renderer.domElement.addEventListener('pointerdown', e => {
+      // Multi-touch pinch -> cancel single-finger grab so OrbitControls can zoom
+      if (grabState.active && grabState.pointerId !== e.pointerId) {
+        cancelActiveGrab();
+        return;
+      }
+      // Only left mouse button (or touch) triggers jelly grab/poke
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+
+      cameraLerp = null;
+      getPointerNDC(e, _ndcTmp);
+      const hit = raycastCreature(_ndcTmp);
+      if (!hit || !activeCreature) return;
+
+      // Lock OrbitControls immediately so user stretches jelly instead of rotating camera!
+      controls.enabled = false;
+      grabState.active = true;
+      grabState.isDragging = false;
+      grabState.pointerId = e.pointerId;
+      grabState.downScreen.set(e.clientX, e.clientY);
+      grabState.hitPointWorld.copy(hit.point);
+
+      // Compute grab point & surface normal in unified bodyRig local space
+      activeCreature.root.updateMatrixWorld(true);
+      _rigInv4.copy(activeCreature.bodyRig.matrixWorld).invert();
+      grabState.grabPointRig.copy(hit.point).applyMatrix4(_rigInv4);
+
+      if (hit.face) {
+        _normalMat.getNormalMatrix(hit.object.matrixWorld);
+        _worldNormal.copy(hit.face.normal).applyMatrix3(_normalMat).normalize();
+        const rigNormalMat = new THREE.Matrix3().getNormalMatrix(_rigInv4);
+        grabState.hitNormalRig.copy(_worldNormal).applyMatrix3(rigNormalMat).normalize();
+      } else {
+        grabState.hitNormalRig.set(0, 1, 0);
+      }
+
+      // Virtual plane facing camera through the exact hit point
+      camera.getWorldDirection(_camDir).negate();
+      grabState.dragPlane.setFromNormalAndCoplanarPoint(_camDir, hit.point);
+
+      activeCreature.beginStretch(grabState.grabPointRig, state.softness);
+      try { renderer.domElement.setPointerCapture(e.pointerId); } catch (_) {}
+    });
+
+    renderer.domElement.addEventListener('pointermove', e => {
+      getPointerNDC(e, _ndcTmp);
+      state.mouseNDC.copy(_ndcTmp);
+      state.mouseActiveTime = performance.now();
+
+      if (grabState.active && e.pointerId === grabState.pointerId && activeCreature) {
+        const moveDist = Math.hypot(
+          e.clientX - grabState.downScreen.x,
+          e.clientY - grabState.downScreen.y
+        );
+        if (moveDist > 5) {
+          grabState.isDragging = true;
+          markInteracted();
+          container.classList.add('stretching');
+        }
+
+        if (grabState.isDragging) {
+          raycaster.setFromCamera(_ndcTmp, camera);
+          if (raycaster.ray.intersectPlane(grabState.dragPlane, grabState.planeHitWorld)) {
+            grabState.rawWorldDelta.subVectors(grabState.planeHitWorld, grabState.hitPointWorld);
+
+            // Nonlinear gummy stretch limit driven by "拉扯软度" slider
+            const softNorm = (state.softness - 0.3) / 1.5;
+            const maxPull = THREE.MathUtils.lerp(0.65, 2.20, softNorm);
+            const gain = THREE.MathUtils.lerp(0.85, 1.38, softNorm);
+            const len = grabState.rawWorldDelta.length();
+            if (len > 1e-5) {
+              const clamped = maxPull * Math.tanh((len * gain) / maxPull);
+              grabState.rawWorldDelta.multiplyScalar(clamped / len);
+            }
+
+            // Transform world displacement vector into bodyRig space
+            activeCreature.root.updateMatrixWorld(true);
+            _rigInv4.copy(activeCreature.bodyRig.matrixWorld).invert();
+            grabState.rigInvMat3.setFromMatrix4(_rigInv4);
+            const pullRig = grabState.rawWorldDelta.clone().applyMatrix3(grabState.rigInvMat3);
+            activeCreature.updateStretchTarget(pullRig, state.softness);
+          }
+        }
+        return;
+      }
+
+      // Subtle hover cursor hint when pointing over the jelly creature
+      if (e.pointerType === 'mouse' && !grabState.active) {
+        const over = raycastCreature(_ndcTmp);
+        container.classList.toggle('hover-creature', Boolean(over));
+      }
+    });
+
+    function handlePointerRelease(e) {
+      if (!grabState.active || e.pointerId !== grabState.pointerId) return;
+      const wasDragging = grabState.isDragging;
+      grabState.active = false;
+      grabState.isDragging = false;
+      grabState.pointerId = null;
+      controls.enabled = true;
+      container.classList.remove('stretching');
+      try { renderer.domElement.releasePointerCapture(e.pointerId); } catch (_) {}
+
+      if (!activeCreature) return;
+      markInteracted();
+
+      if (wasDragging) {
+        // Release stretched jelly -> Duangduang spring snap-back!
+        activeCreature.endStretch(state.bounce);
+        spawnParticles(grabState.hitPointWorld, state.palette.hex, 7);
+      } else {
+        // Short click -> Local indentation + poke bounce!
+        activeCreature.endStretch(state.bounce);
+        activeCreature.poke(
+          grabState.hitPointWorld,
+          state.bounce,
+          grabState.grabPointRig,
+          grabState.hitNormalRig
+        );
+        spawnParticles(grabState.hitPointWorld, state.palette.hex, 8);
+      }
+    }
+
+    renderer.domElement.addEventListener('pointerup', handlePointerRelease);
+    renderer.domElement.addEventListener('pointercancel', () => cancelActiveGrab());
+    window.addEventListener('blur', () => cancelActiveGrab());
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // =========================================================================
+    // 9. MAIN ANIMATION LOOP
+    // =========================================================================
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.elapsedTime;
+
+      const idleMouse = (performance.now() - state.mouseActiveTime > 3200)
+        ? new THREE.Vector2(0, 0)
+        : state.mouseNDC;
+
+      if (switchingAnim && activeCreature) {
+        switchingAnim.t = Math.min(1, switchingAnim.t + dt * 2.6);
+        const t = switchingAnim.t;
+        const elastic = t === 1 ? 1 : 1 - Math.pow(2, -8 * t) * Math.cos(t * Math.PI * 3);
+        activeCreature.root.scale.setScalar(Math.max(0.01, elastic));
+        if (t >= 1) switchingAnim = null;
+      }
+
+      if (cameraLerp) {
+        cameraLerp.progress += dt * 2.8;
+        camera.position.lerp(cameraLerp.targetPos, Math.min(1, dt * 5.5));
+        controls.target.lerp(cameraLerp.targetLook, Math.min(1, dt * 5.5));
+        if (cameraLerp.progress >= 1.2) cameraLerp = null;
+      }
+
+      if (activeCreature) {
+        activeCreature.update(dt, elapsed, idleMouse, state.speed, state.bounce);
+      }
+
+      // Update droplet particles
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.life -= dt * 1.45;
+        if (p.life <= 0) {
+          scene.remove(p.mesh);
+          p.mesh.material.dispose();
+          particles.splice(i, 1);
+          continue;
+        }
+        p.vel.y -= 3.8 * dt;
+        p.mesh.position.addScaledVector(p.vel, dt);
+        p.mesh.scale.setScalar(p.scale * p.life);
+        p.mesh.material.opacity = p.life * 0.85;
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    // Boot
+    switchSpecies('chameleon', true);
+    animate();
+
+    requestAnimationFrame(() => {
+      setTimeout(() => {
+        document.getElementById('loader').classList.add('hidden');
+      }, 280);
+    });
+  </script>
+</body>
+</html>
